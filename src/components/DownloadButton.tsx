@@ -99,11 +99,16 @@ export default function DownloadButton() {
         }
         const blob = await res.blob();
         const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+        const objectUrl = URL.createObjectURL(blob);
+        try {
+          link.href = objectUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+        } finally {
+          link.remove();
+          URL.revokeObjectURL(objectUrl);
+        }
       } catch (err) {
         console.error("Error downloading audio:", err);
         alert("Error generating audio. Please try again.");

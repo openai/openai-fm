@@ -14,11 +14,14 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
 
-for (const failure of ["network", "http", "body"]) {
+for (const failure of ["network", "http", "body", "url", "append", "click"]) {
   test(`download recovers from ${failure} failure and permits retry`, async () => {
     let fail = true;
     let downloads = 0;
     const alerts = [];
+    const createdUrls = [];
+    const revokedUrls = [];
+    const attached = new Set();
     const exports = {};
     const state = { input: "hello", prompt: "calm", voice: "alloy", latestAudioUrl: null };
     const context = {
@@ -32,10 +35,33 @@ for (const failure of ["network", "http", "body"]) {
       navigator: {},
       FormData,
       crypto: { randomUUID: () => "test-generation" },
-      URL: { createObjectURL: () => "blob:audio", revokeObjectURL: () => {} },
+      URL: {
+        createObjectURL: () => {
+          if (fail && failure === "url") throw new Error("cannot create URL");
+          const url = `blob:audio-${createdUrls.length}`;
+          createdUrls.push(url);
+          return url;
+        },
+        revokeObjectURL: (url) => revokedUrls.push(url),
+      },
       document: {
-        createElement: () => ({ click: () => downloads++ }),
-        body: { appendChild: () => {}, removeChild: () => {} },
+        createElement: () => {
+          const link = {
+            click: () => {
+              if (fail && failure === "click") throw new Error("download blocked");
+              downloads++;
+            },
+            remove: () => attached.delete(link),
+          };
+          return link;
+        },
+        body: {
+          appendChild: (link) => {
+            if (fail && failure === "append") throw new Error("cannot attach link");
+            attached.add(link);
+          },
+          removeChild: (link) => attached.delete(link),
+        },
       },
       fetch: async () => {
         if (fail && failure === "network") throw new Error("offline");
@@ -59,9 +85,13 @@ for (const failure of ["network", "http", "body"]) {
       assert.equal(downloads, 0, "an error must not be saved as audio");
       assert.equal(renderer.root.findByType("button").props.disabled, false);
       assert.equal(alerts.length, 1);
+      assert.equal(attached.size, 0, "failed downloads must not leave anchors");
+      assert.deepStrictEqual(revokedUrls, createdUrls, "failed downloads must release created URLs");
       fail = false;
       await act(async () => { await renderer.root.findByType("button").props.onClick(); });
       assert.equal(downloads, 1);
+      assert.equal(attached.size, 0, "successful downloads must remove anchors");
+      assert.deepStrictEqual(revokedUrls, createdUrls, "successful downloads must release created URLs");
       assert.equal(renderer.root.findByType("button").props.disabled, false);
     } finally {
       if (renderer) await act(async () => renderer.unmount());
