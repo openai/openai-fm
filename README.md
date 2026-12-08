@@ -45,14 +45,24 @@ For more information about text-to-speech using the OpenAI API, check out our [d
 
 5. **(Optional) Connect to a hosted database:**
 
-   If you want to use the sharing feature, you need to connect to a hosted postgres database.
-   You should set the environment variables in a `.env` file at the root of the project to connect to your database as shown in `.env.example`.
+   To enable sharing, set `POSTGRES_URL` in the project's `.env` file to your hosted PostgreSQL provider's pooled connection string.
 
    ```bash
-   POSTGRES_URL="postgresql://username:password@host:port/database_name"
+   POSTGRES_URL="<pooled PostgreSQL connection string>"
    ```
 
-   This step is not needed to run the application and only affects the sharing feature.
+   In the same database, run this SQL once before using the Share button. The app reads and writes this table but does not create it:
+
+   ```sql
+   CREATE TABLE IF NOT EXISTS shares (
+       id text PRIMARY KEY,
+       input text NOT NULL,
+       prompt text NOT NULL,
+       voice text NOT NULL
+   );
+   ```
+
+   You can skip this step if you only want to generate audio.
 
 6. **Run the app:**
 
