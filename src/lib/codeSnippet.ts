@@ -1,15 +1,24 @@
-import { GUIDE, MIGRATION, SHUTDOWN, SPEECH_MODEL } from "./speech";
+import { GUIDE, MIGRATION, SHUTDOWN } from "./speech";
 
-export const getCodeSnippet = (
+type SpeechOptions = { input: string; prompt: string; voice: string };
+
+export function getCodeSnippet(language: string, options: SpeechOptions) {
+  const snippet = speechSnippet(language, options);
+  if (!snippet) return "";
+  const comment = language === "js" ? "//" : "#";
+  const notice = [SHUTDOWN, MIGRATION, GUIDE]
+    .map((line) => `${comment} ${line}`)
+    .join("\n");
+  return `${notice}\n${snippet}`;
+}
+
+const speechSnippet = (
   language: string,
-  { input, prompt, voice }: { input: string; prompt: string; voice: string }
+  { input, prompt, voice }: SpeechOptions
 ): string => {
   switch (language) {
     case "py":
-      return `# ${SHUTDOWN}
-# ${MIGRATION}
-# ${GUIDE}
-import asyncio
+      return `import asyncio
 
 from openai import AsyncOpenAI
 from openai.helpers import LocalAudioPlayer
@@ -23,7 +32,7 @@ instructions = ""${JSON.stringify(prompt)}""
 async def main() -> None:
 
     async with openai.audio.speech.with_streaming_response.create(
-        model="${SPEECH_MODEL}",
+        model="gpt-4o-mini-tts",
         voice="${voice}",
         input=input,
         instructions=instructions,
@@ -34,10 +43,7 @@ async def main() -> None:
 if __name__ == "__main__":
     asyncio.run(main())`;
     case "js":
-      return `// ${SHUTDOWN}
-// ${MIGRATION}
-// ${GUIDE}
-import OpenAI from 'openai';
+      return `import OpenAI from 'openai';
 import { playAudio } from 'openai/helpers/audio';
 
 const openai = new OpenAI();
@@ -47,7 +53,7 @@ const input = ${JSON.stringify(input)};
 const instructions = ${JSON.stringify(prompt)};
 
 const response = await openai.audio.speech.create({
-  model: '${SPEECH_MODEL}',
+  model: 'gpt-4o-mini-tts',
   voice: '${voice}',
   input,
   instructions,
@@ -56,14 +62,11 @@ const response = await openai.audio.speech.create({
 await playAudio(response);
 `;
     case "curl":
-      return `# ${SHUTDOWN}
-# ${MIGRATION}
-# ${GUIDE}
-curl https://api.openai.com/v1/audio/speech \
+      return `curl https://api.openai.com/v1/audio/speech \
 -H "Authorization: Bearer $OPENAI_API_KEY" \
 -H "Content-Type: application/json" \
 -d '{
-  "model": "${SPEECH_MODEL}",
+  "model": "gpt-4o-mini-tts",
   "voice": "${voice}",
   "input": ${JSON.stringify(input)},
   "instructions": ${JSON.stringify(prompt)},
