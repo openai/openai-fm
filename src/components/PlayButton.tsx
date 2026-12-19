@@ -125,10 +125,14 @@ export default function PlayButton() {
       };
 
       audio.onerror = () => {
+        if (appStore.getState().latestAudioUrl === audioUrl) {
+          appStore.setState({ latestAudioUrl: null });
+        }
+        if (audioRef.current !== audio) return;
+        clearSampling();
         setAudioLoading(false);
         setAudioLoaded(false);
-        setIsPlaying(false);
-        alert("Error generating audio");
+        alert("Couldn't play audio. If the model is unavailable, see the migration guide on this page.");
       };
 
       audio.onplay = () => {
@@ -139,6 +143,7 @@ export default function PlayButton() {
       };
 
       const clearSampling = () => {
+        if (audioRef.current !== audio) return;
         audioRef.current = null;
         if (amplitudeIntervalRef.current !== null) {
           clearInterval(amplitudeIntervalRef.current);

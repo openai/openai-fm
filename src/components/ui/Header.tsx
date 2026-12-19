@@ -1,4 +1,5 @@
 import { useAudioClip } from "@/hooks/useAudioClip";
+import { GUIDE, MIGRATION, SHUTDOWN } from "@/lib/speech";
 import { Switcher } from "./Switcher";
 import clsx from "clsx";
 import { External } from "./Icons";
@@ -35,8 +36,10 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
         <div className="col-span-12 md:col-span-7 xl:col-span-6 order-3 md:order-2">
           <div className="text-balance">
             <div className="text-current/70 mb-3">
-              An interactive demo for developers to try the new text-to-speech
-              model in the OpenAI API.{" "}
+              {SHUTDOWN} {MIGRATION}{" "}
+              <a href={GUIDE} className="underline" target="_blank" rel="noreferrer">
+                Migration guide
+              </a>
             </div>
             <a
               className="uppercase hover:text-current/70 transition-colors inline-block"

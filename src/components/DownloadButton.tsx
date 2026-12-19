@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Download } from "./ui/Icons";
 import { Button } from "./ui/Button";
 import { appStore } from "@/lib/store";
@@ -36,24 +36,46 @@ const IS_CHROME =
     (b: { brand: string }) => b.brand === "Google Chrome"
   ) === true;
 
+function saveAudio(url: string, filename: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 export default function DownloadButton() {
   const latestAudioUrl = appStore.useState((s) => s.latestAudioUrl);
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const pending = useRef<{ url: string; filename: string } | null>(null);
 
   useEffect(() => {
     if (!latestAudioUrl) return;
 
     let objectUrl = "";
     const handler = (e: MessageEvent) => {
-      if (e.data.type === "ADD_TO_CACHE" && e.data.url === latestAudioUrl) {
+      if (
+        e.data.type === "ADD_TO_CACHE" &&
+        e.data.url === latestAudioUrl &&
+        latestAudioUrl === appStore.getState().latestAudioUrl
+      ) {
         objectUrl = URL.createObjectURL(e.data.blob);
         setDataUrl(objectUrl);
+        if (pending.current?.url === latestAudioUrl) {
+          saveAudio(objectUrl, pending.current.filename);
+          appStore.setState({ latestAudioUrl: null });
+        }
       }
     };
     navigator.serviceWorker.addEventListener("message", handler);
 
     return () => {
+      if (pending.current?.url === latestAudioUrl) {
+        pending.current = null;
+        setLoading(false);
+      }
       setDataUrl(null);
       URL.revokeObjectURL(objectUrl);
       navigator.serviceWorker.removeEventListener("message", handler);
@@ -93,43 +115,27 @@ export default function DownloadButton() {
       form.append("vibe", vibe);
 
       const res = await fetch("/api/generate", { method: "POST", body: form });
+      if (!res.ok) {
+        setLoading(false);
+        alert("Couldn't download audio. If the model is unavailable, see the migration guide on this page.");
+        return;
+      }
       const blob = await res.blob();
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      const url = URL.createObjectURL(blob);
+      saveAudio(url, filename);
+      URL.revokeObjectURL(url);
       setLoading(false);
       return;
     }
 
-    appStore.setState({ latestAudioUrl: null });
-
     if (!dataUrl) {
       setLoading(true);
-      const handler = (e: MessageEvent) => {
-        if (e.data.type === "ADD_TO_CACHE" && e.data.url === storeUrl) {
-          navigator.serviceWorker.removeEventListener("message", handler);
-          const link = document.createElement("a");
-          link.href = URL.createObjectURL(e.data.blob);
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          setLoading(false);
-        }
-      };
-      navigator.serviceWorker.addEventListener("message", handler);
+      pending.current = { url: storeUrl, filename };
       return;
     }
 
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    saveAudio(dataUrl, filename);
+    appStore.setState({ latestAudioUrl: null });
   };
 
   return (

@@ -1,11 +1,26 @@
 import { NextRequest, userAgent } from "next/server";
+import { VOICES } from "@/lib/library";
+import { GUIDE, MIGRATION, SHUTDOWN, SPEECH_MODEL } from "@/lib/speech";
 
 export const MAX_INPUT_LENGTH = 1000;
 export const MAX_PROMPT_LENGTH = 1000;
 
+async function speechError(response: Response) {
+  const { status } = response;
+  if (status === 403 || status === 404) {
+    const body = await response.json().catch(() => null);
+    if (body?.error?.code === "model_not_found") {
+      return new Response(
+        `Check this project's model access. ${SHUTDOWN} ${MIGRATION} ${GUIDE}`,
+        { status }
+      );
+    }
+  }
+  return new Response("An error occurred while generating the audio.", { status });
+}
+
 // GET handler that proxies requests to the OpenAI TTS API and streams
 // the response back to the client.
-import { VOICES } from "@/lib/library";
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
@@ -36,7 +51,7 @@ export async function GET(req: NextRequest) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini-tts",
+        model: SPEECH_MODEL,
         input,
         response_format,
         voice,
@@ -45,9 +60,7 @@ export async function GET(req: NextRequest) {
       }),
     });
     if (!apiResponse.ok) {
-      return new Response(`An error occurred while generating the audio.`, {
-        status: apiResponse.status,
-      });
+      return speechError(apiResponse);
     }
 
     const filename = `openai-fm-${voice}-${vibe}.${response_format}`;
@@ -96,7 +109,7 @@ export async function POST(req: NextRequest) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini-tts",
+        model: SPEECH_MODEL,
         input,
         response_format,
         voice,
@@ -105,9 +118,7 @@ export async function POST(req: NextRequest) {
       }),
     });
     if (!apiResponse.ok) {
-      return new Response(`An error occurred while generating the audio.`, {
-        status: apiResponse.status,
-      });
+      return speechError(apiResponse);
     }
 
     const filename = `openai-fm-${voice}-${vibe}.${response_format}`;
