@@ -14,6 +14,11 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
 
+const helper = ts.transpileModule(
+  readFileSync(new URL("../src/lib/downloadAudio.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS } }
+).outputText;
+
 for (const failure of [
   "setup", "network", "http", "body", "empty audio", "HTML", "url", "append", "click",
 ]) {
@@ -32,6 +37,11 @@ for (const failure of [
         if (name === "./ui/Icons") return { Download: () => null };
         if (name === "./ui/Button") return { Button: (props) => React.createElement("button", props) };
         if (name === "@/lib/store") return { appStore: { useState: (select) => select(state), getState: () => state } };
+        if (name === "@/lib/downloadAudio") {
+          const sandbox = { exports: {}, URL: context.URL, document: context.document };
+          vm.runInNewContext(helper, sandbox);
+          return sandbox.exports;
+        }
         return require(name);
       },
       navigator: {},

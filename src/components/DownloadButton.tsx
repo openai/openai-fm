@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Download } from "./ui/Icons";
 import { Button } from "./ui/Button";
 import { appStore } from "@/lib/store";
+import { downloadAudio } from "@/lib/downloadAudio";
 
 const PlayingWaveform = ({
   audioLoaded,
@@ -30,32 +31,40 @@ const PlayingWaveform = ({
   </div>
 );
 
-const IS_CHROME =
-  // @ts-expect-error - it's a safe reach
-  navigator.userAgentData?.brands?.some(
-    (b: { brand: string }) => b.brand === "Google Chrome"
-  ) === true;
-
 export default function DownloadButton() {
   const latestAudioUrl = appStore.useState((s) => s.latestAudioUrl);
-  const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const cached = useRef<{ url: string; blob: Blob } | null>(null);
+  const pending = useRef<{ filename: string; timer: number } | null>(null);
 
   useEffect(() => {
-    if (!latestAudioUrl) return;
+    if (!latestAudioUrl || !("serviceWorker" in navigator)) return;
 
-    let objectUrl = "";
-    const handler = (e: MessageEvent) => {
-      if (e.data.type === "ADD_TO_CACHE" && e.data.url === latestAudioUrl) {
-        objectUrl = URL.createObjectURL(e.data.blob);
-        setDataUrl(objectUrl);
+    const handler = (event: MessageEvent) => {
+      const data = event.data;
+      if (data?.type !== "ADD_TO_CACHE" || data.url !== latestAudioUrl) return;
+      cached.current = { url: latestAudioUrl, blob: data.blob };
+      if (pending.current) {
+        const { filename, timer } = pending.current;
+        clearTimeout(timer);
+        pending.current = null;
+        setLoading(false);
+        try {
+          downloadAudio(data.blob, filename);
+        } catch {
+          alert("Could not download audio. Please try again.");
+        }
       }
     };
     navigator.serviceWorker.addEventListener("message", handler);
 
     return () => {
-      setDataUrl(null);
-      URL.revokeObjectURL(objectUrl);
+      cached.current = null;
+      if (pending.current) {
+        clearTimeout(pending.current.timer);
+        pending.current = null;
+        setLoading(false);
+      }
       navigator.serviceWorker.removeEventListener("message", handler);
     };
   }, [latestAudioUrl]);
@@ -81,72 +90,42 @@ export default function DownloadButton() {
     const vibe =
       selectedEntry?.name.toLowerCase().replace(/ /g, "-") ?? "audio";
 
-    const filename = `openai-fm-${voice}-${vibe}.${IS_CHROME ? "wav" : "mp3"}`;
-
-    if (!storeUrl) {
+    const filename = `openai-fm-${voice}-${vibe}`;
+    if (storeUrl && cached.current?.url !== storeUrl) {
+      // A download during playback should reuse the in-flight generation.
+      // Some browsers never send a service worker message after a failure.
       setLoading(true);
-      try {
-        const form = new FormData();
-        form.append("input", input);
-        form.append("prompt", prompt);
-        form.append("voice", voice);
-        form.append("vibe", vibe);
-
-        const res = await fetch("/api/generate", { method: "POST", body: form });
-        if (!res.ok) {
-          throw new Error(`Audio generation failed (${res.status})`);
-        }
-        const blob = await res.blob();
-        if (!blob.size || !blob.type.startsWith("audio/")) {
-          throw new Error("Expected a non-empty audio response");
-        }
-
-        const link = document.createElement("a");
-        const objectUrl = URL.createObjectURL(blob);
-        try {
-          link.href = objectUrl;
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-        } finally {
-          link.remove();
-          URL.revokeObjectURL(objectUrl);
-        }
-      } catch (err) {
-        console.error("Error downloading audio:", err);
-        alert("Error generating audio. Please try again.");
-      } finally {
+      const timer = window.setTimeout(() => {
+        pending.current = null;
         setLoading(false);
+        appStore.setState({ latestAudioUrl: null });
+        alert("The audio was unavailable. Try Download again to regenerate it.");
+      }, 30_000);
+      pending.current = { filename, timer };
+      return;
+    }
+
+    try {
+      if (storeUrl && cached.current) {
+        downloadAudio(cached.current.blob, filename);
+        return;
       }
-      return;
-    }
 
-    appStore.setState({ latestAudioUrl: null });
-
-    if (!dataUrl) {
       setLoading(true);
-      const handler = (e: MessageEvent) => {
-        if (e.data.type === "ADD_TO_CACHE" && e.data.url === storeUrl) {
-          navigator.serviceWorker.removeEventListener("message", handler);
-          const link = document.createElement("a");
-          link.href = URL.createObjectURL(e.data.blob);
-          link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          setLoading(false);
-        }
-      };
-      navigator.serviceWorker.addEventListener("message", handler);
-      return;
-    }
+      const form = new FormData();
+      form.append("input", input);
+      form.append("prompt", prompt);
+      form.append("voice", voice);
+      form.append("vibe", vibe);
 
-    const link = document.createElement("a");
-    link.href = dataUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+      const res = await fetch("/api/generate", { method: "POST", body: form });
+      if (!res.ok) throw new Error("Generation failed");
+      downloadAudio(await res.blob(), filename);
+    } catch {
+      alert("Could not download audio. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
