@@ -66,7 +66,7 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
 
 ## Local checks
 
-Run `npm test`, `npm run lint`, and `npm run build` with the development server stopped. The build downloads JetBrains Mono from Google Fonts. To check the production build locally, run `npm start -- --hostname 127.0.0.1`.
+Run `npm test`, `npm run lint`, and `npm run build` with the development server stopped. JetBrains Mono is served locally through Fontsource under the [SIL Open Font License](public/licenses/jetbrains-mono.txt). To check the production build locally, run `npm start -- --hostname 127.0.0.1`.
 
 > [!NOTE]
 > A publicly reachable server lets other people generate audio using your API key. Protect it with authentication, rate limits, and spending controls before deploying.
