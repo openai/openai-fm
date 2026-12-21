@@ -11,9 +11,9 @@ from openai.helpers import LocalAudioPlayer
 
 openai = AsyncOpenAI()
 
-input = ""${JSON.stringify(input)}""
+input = ${JSON.stringify(input)}
 
-instructions = ""${JSON.stringify(prompt)}""
+instructions = ${JSON.stringify(prompt)}
 
 async def main() -> None:
 
