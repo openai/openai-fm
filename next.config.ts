@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: __dirname,
   outputFileTracingIncludes: {
     "/api/generate": ["./hosted-presets/*.wav"],
+    "/api/hosted-check": ["./hosted-presets/*.wav"],
   },
   output: process.env.FM_STANDALONE === "1" ? "standalone" : undefined,
   devIndicators: false,
