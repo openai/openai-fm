@@ -39,7 +39,7 @@ export function requestLiteral(language: Language, options: SpeechOptions) {
   const json = JSON.stringify(body, null, 2).replace(new RegExp(controls, "gu"), (character) => {
     // JSON.stringify already escapes newlines inside strings. Keep its formatting.
     if (character === "\n") return character;
-    return "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0");
+    return `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`;
   });
 
   // Go raw strings cannot contain backticks. Java text blocks process escapes.

@@ -179,7 +179,23 @@ test("the language picker displays and copies each example on a narrow screen", 
   for (const language of Object.keys(languages) as Language[]) {
     await picker.selectOption(language);
     const expected = getCodeSnippet(language, options, snippetSources);
-    await expect(page.locator(".cm-content")).toContainText(expected.split("\n")[0]);
+    const editor = page.locator(".cm-content");
+    await expect(editor).toContainText(expected.split("\n")[0]);
+    // CodeMirror only renders lines near the viewport. Read each screen in turn.
+    const rendered = await page.locator(".cm-scroller").evaluate(async (el) => {
+      let text = "";
+      const height = el.clientHeight;
+      if (!height) throw new Error("Code editor has no visible height");
+      for (let y = 0; y < el.scrollHeight; y += height) {
+        el.scrollTop = y;
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        text += el.textContent;
+      }
+      return text;
+    });
+    expect(rendered).toContain(options.voice);
+    expect(rendered).toContain(options.prompt);
+    expect(rendered).toContain("🎙️");
     await page.getByRole("button", { name: "Copy", exact: true }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

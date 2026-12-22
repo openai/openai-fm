@@ -54,7 +54,7 @@ for (const language of Object.keys(languages) as Language[]) {
 }
 
 test("an emoji split at a shared text limit matches the browser's form submission", () => {
-  const text = "a".repeat(999) + "🎙";
+  const text = `${"a".repeat(999)}🎙`;
   const options = parseSavedSpeechOptions({ voice: "marin", input: text, prompt: text });
   assert.ok(options);
   const { voice, input, prompt } = options;
