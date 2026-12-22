@@ -62,7 +62,7 @@ const DocsLink = () => {
     <Button
       color="tertiary"
       aria-label="Docs"
-      href="https://platform.openai.com/docs/guides/text-to-speech"
+      href="https://developers.openai.com/api/docs/guides/realtime"
     >
       <Docs />
 

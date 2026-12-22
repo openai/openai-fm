@@ -49,3 +49,15 @@ test("without storage, valid requests use the short-link fallback responses", as
   assert.equal((await POST(write)).status, 204);
   assert.equal((await GET(read)).status, 404);
 });
+
+test("only old shared links can fall back from a retired voice", () => {
+  const { parseSavedSpeechOptions } = tsRequire("../src/lib/speechOptions.ts", import.meta.url);
+  for (const voice of ["fable", "nova", "onyx"]) {
+    const saved = { ...options, voice };
+    assert.equal(parseSpeechOptions(saved), null);
+    assert.deepEqual(parseSavedSpeechOptions(saved), {
+      ...options, voice: "coral", previousVoice: voice,
+    });
+  }
+  assert.equal(parseSavedSpeechOptions({ ...options, voice: "fake" }), null);
+});

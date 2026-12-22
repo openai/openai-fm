@@ -1,5 +1,4 @@
-// The server detects the browser engine. Its format may differ from what the
-// browser brand suggests, so keep the MIME type with the bytes until download.
+// Keep the MIME type with the bytes until download.
 export function downloadAudio(blob: Blob, filename: string) {
   const type = blob.type.split(";")[0];
   if (!blob.size || (type !== "audio/wav" && type !== "audio/mpeg")) {

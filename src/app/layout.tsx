@@ -5,11 +5,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.openai.fm'),
   title: "OpenAI.fm",
-  description: "An interactive demo for developers to try the new text-to-speech model in the OpenAI API",
+  description: "Try AI-generated voices and speaking styles with the OpenAI Realtime API.",
   authors: [{ name: "OpenAI" }],
   openGraph: {
     title: "OpenAI.fm",
-    description: "An interactive demo for developers to try the new text-to-speech model in the OpenAI API",
+    description: "Try AI-generated voices and speaking styles with the OpenAI Realtime API.",
     images: [
       {
         url: "/og-image.png",

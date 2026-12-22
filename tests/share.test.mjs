@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import { require as tsRequire } from "tsx/cjs/api";
 
 const source = new URL("../src/lib/share.ts", import.meta.url);
 const { outputText } = ts.transpileModule(readFileSync(source, "utf8"), {
@@ -14,7 +15,7 @@ function client(fetch) {
   const exports = {};
   runInNewContext(outputText, {
     exports, fetch, AbortSignal, URLSearchParams,
-    require: () => ({ MAX_INPUT_LENGTH: 1000, MAX_PROMPT_LENGTH: 1000, VOICES: ["ash"] }),
+    require: () => tsRequire("../src/lib/speechOptions.ts", import.meta.url),
   });
   return exports;
 }
@@ -62,4 +63,12 @@ test("invalid fragments are ignored locally", async () => {
   assert.equal(await loadShare("input=hello&voice=ash"), null);
   assert.equal(await loadShare("input=hello&prompt=&voice=unknown"), null);
   assert.equal(await loadShare("unknown&hash=123"), null);
+});
+
+test("retired voices keep the same fallback for fragments and stored links", async () => {
+  const saved = { ...params, voice: "coral", previousVoice: "nova" };
+  const { loadShare } = client(() => Response.json(saved));
+  const hash = new URLSearchParams({ ...params, voice: "nova" }).toString();
+  assert.deepEqual(await loadShare(hash), saved);
+  assert.deepEqual(await loadShare("8f393d00-c869-446a-b41c-67cdc9449982"), saved);
 });
