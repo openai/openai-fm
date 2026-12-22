@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-// Users can upgrade from either version of the GET-to-POST worker.
+// Users can upgrade from older versions of the GET-to-POST worker.
 for (const name of [
+  "worker-20260303-rate-limit.js",
   "worker-444eae9e2e1bdd6edd8969f319655e70.js",
   "worker-fde83f8a10802a0aef280decffbc4f2c.js",
 ]) {

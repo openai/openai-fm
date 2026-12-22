@@ -22,4 +22,5 @@ tar --exclude='.env*' -czf build/openai-fm.tar.gz -C .next/standalone .
 unpacked=$(mktemp -d)
 trap 'rm -rf -- "$unpacked"' EXIT
 tar -xzf build/openai-fm.tar.gz -C "$unpacked"
-FM_BUNDLE_DIR="$unpacked" npm run test:e2e
+FM_TEST_HOSTED=0 FM_BUNDLE_DIR="$unpacked" npm run test:e2e
+FM_TEST_HOSTED=1 FM_BUNDLE_DIR="$unpacked" npm run test:e2e

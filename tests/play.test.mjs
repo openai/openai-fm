@@ -19,7 +19,7 @@ function ok() {
 }
 
 // Keep hook values between clicks and control the order of media events.
-function player() {
+function player(hosted = false) {
   const state = { input: "あ".repeat(999), prompt: "い".repeat(999), voice: "coral" };
   const appStore = {
     getState: () => state,
@@ -57,7 +57,7 @@ function player() {
   runInNewContext(outputText, page);
   page.render = () => {
     index = 0;
-    return page.exports.useRecording();
+    return page.exports.useRecording(hosted);
   };
   page.click = () => page.render().play();
   return page;
@@ -341,4 +341,156 @@ test("cancelling both actions aborts generation when the last one cancels", asyn
   assert.equal(page.downloads, 0);
   assert.equal(page.render().playback, "idle");
   page.cleanup();
+});
+
+test("hosted exports reserve once per click and denial preserves playback", async t => {
+  const p = player(true);
+  t.after(() => p.cleanup());
+  const calls = [];
+  p.fetch = (url, options) => {
+    calls.push([url, options.body?.get("intent")]);
+    return url === "/api/generate" ? ok() :
+      new Response(null, { status: 429, headers: { "X-Demo-Error": "download" } });
+  };
+  await p.render().download();
+  await p.click();
+  await p.render().download();
+  assert.deepEqual(calls, [["/api/generate", "download"], ["/api/download", undefined]]);
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().playback, "playing");
+  assert.ok(p.render().limited);
+  assert.match(p.render().error, /weekly/);
+});
+
+test("a cancelled hosted authorization cannot download a later recording", async t => {
+  const p = player(true);
+  t.after(() => p.cleanup());
+  await p.click();
+  const { promise, resolve } = Promise.withResolvers();
+  const auth = Promise.withResolvers();
+  p.fetch = (_, options) => {
+    auth.resolve(options.signal);
+    return promise;
+  };
+  const pending = p.render().download();
+  const signal = await auth.promise;
+  await p.render().download();
+  assert.equal(signal.aborted, true);
+  p.fetch = () => new Response(null, { status: 204 });
+  await p.render().download();
+  resolve(new Response(null, { status: 204 }));
+  await pending;
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().playback, "playing");
+});
+
+test("hosted errors separate demo quotas, upstream limits and storage failures", async t => {
+  const p = player(true);
+  t.after(() => p.cleanup());
+  for (const [status, code, expected] of [
+    [429, "generation", /daily/],
+    [429, "", /Too many/],
+    [503, "unavailable", /temporarily/],
+  ]) {
+    p.fetch = () => new Response("private", { status, headers: { "X-Demo-Error": code } });
+    await p.click();
+    assert.match(p.render().error, expected);
+    assert.equal(p.render().limited, code === "generation");
+  }
+});
+
+test("cancelling a hosted export after Stop keeps the completed recording", async t => {
+  const p = player(true);
+  t.after(() => p.cleanup());
+  const calls = [];
+  const started = Promise.withResolvers();
+  const auth = Promise.withResolvers();
+  p.fetch = url => {
+    calls.push(url);
+    if (url === "/api/generate") return ok();
+    started.resolve();
+    return auth.promise;
+  };
+  await p.click();
+  await p.click();
+  const pending = p.render().download();
+  await started.promise;
+  await p.render().download();
+  await p.click();
+  auth.resolve(new Response(null, { status: 204 }));
+  await pending;
+  assert.equal(p.downloads, 0);
+  assert.equal(p.render().playback, "playing");
+  assert.deepEqual(calls, ["/api/generate", "/api/download"]);
+});
+
+for (const scenario of ["play", "cancel", "unavailable"]) {
+  test(`a Play joining a hosted export respects the result and cancellation (${scenario})`, async t => {
+    const p = player(true);
+    t.after(() => p.cleanup());
+    const initial = Promise.withResolvers();
+    const calls = [];
+    p.fetch = (_, { body }) => {
+      calls.push(body.get("intent"));
+      return calls.length === 1 ? initial.promise : ok();
+    };
+    const pending = [p.render().download(), p.click()];
+    if (scenario === "cancel") await p.click();
+    initial.resolve(new Response(null, {
+      status: scenario === "unavailable" ? 503 : 429,
+      headers: { "X-Demo-Error": scenario === "unavailable" ? "unavailable" : "download" },
+    }));
+    await Promise.all(pending);
+    assert.equal(p.downloads, 0);
+    assert.equal(p.render().downloading, false);
+    assert.equal(p.render().playback, scenario === "play" ? "playing" : "idle");
+    assert.deepEqual(calls, scenario === "play" ? ["download", null] : ["download"]);
+    assert.match(p.render().error, scenario === "unavailable" ? /temporarily/ : /weekly/);
+  });
+}
+
+for (const retry of [false, true]) {
+  test(`a cancelled export's late denial leaves Play and any replacement alone (retry=${retry})`, async t => {
+    const p = player(true);
+    t.after(() => p.cleanup());
+    const first = Promise.withResolvers();
+    const calls = [];
+    p.fetch = (url, { body }) => {
+      calls.push(url);
+      if (url === "/api/download") return new Response(null, { status: 204 });
+      return body.has("intent") ? first.promise : ok();
+    };
+    const pending = [p.render().download(), p.click()];
+    await p.render().download();
+    if (retry) pending.push(p.render().download());
+    first.resolve(new Response(null, { status: 429, headers: { "X-Demo-Error": "download" } }));
+    await Promise.all(pending);
+    assert.equal(p.render().error, "");
+    assert.equal(p.render().playback, "playing");
+    assert.equal(p.render().downloading, false);
+    assert.equal(p.downloads, retry ? 1 : 0);
+    assert.deepEqual(calls, ["/api/generate", "/api/generate", ...(retry ? ["/api/download"] : [])]);
+  });
+}
+
+test("a playback error does not cancel an independent export awaiting approval", async t => {
+  const p = player(true);
+  t.after(() => p.cleanup());
+  await p.click();
+  const started = Promise.withResolvers();
+  const auth = Promise.withResolvers();
+  p.fetch = (_, { signal }) => {
+    started.resolve(signal);
+    return auth.promise;
+  };
+  const pending = p.render().download();
+  const signal = await started.promise;
+  p.audio.onerror();
+  assert.equal(p.render().playback, "idle");
+  assert.equal(p.render().downloading, true);
+  assert.equal(signal.aborted, false);
+  auth.resolve(new Response(null, { status: 204 }));
+  await pending;
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().downloading, false);
 });

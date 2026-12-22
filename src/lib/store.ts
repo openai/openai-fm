@@ -40,10 +40,15 @@ class AppStore {
       draft.input = randomSet[0].input;
       draft.prompt = randomSet[0].prompt;
     });
+  }
 
-    if (typeof window === "undefined") {
-      return;
-    }
+  private initialized = false;
+
+  initialize(hosted: boolean) {
+    if (this.initialized) return;
+    this.initialized = true;
+    // Set the default before either fragment or database links can resolve.
+    if (hosted) this.store.setState({ voice: "marin" });
 
     const hash = window.location.hash.slice(1);
     if (!hash) {
