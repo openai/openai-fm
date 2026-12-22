@@ -1,12 +1,16 @@
 import type { SpeechOptions } from "@/lib/realtime";
 import { generateAudio } from "@/lib/generateAudio";
-import { hostedPolicy, reserve, unavailable } from "./policy";
+import { preset, recordingId, RecordingCache } from "./cache";
+import { hostedPolicy, report, reserve, unavailable } from "./policy";
 
-export function report(started: number, outcome: string) {
-  console.info("Hosted demo", { outcome, elapsedMs: Date.now() - started });
-}
+const cache = new RecordingCache();
 
-export async function hostedRecording(request: Request, options: SpeechOptions, download: boolean) {
+export async function hostedRecording(
+  request: Request,
+  options: SpeechOptions,
+  download: boolean,
+  generate = generateAudio,
+) {
   const started = Date.now();
   const policy = hostedPolicy(request);
   if (!policy) {
@@ -14,13 +18,29 @@ export async function hostedRecording(request: Request, options: SpeechOptions, 
     return unavailable();
   }
 
-  const denial = await reserve(policy, download ? "both" : "generation", request.signal);
+  const id = recordingId(options);
+  let bundled;
+  try {
+    bundled = await preset(id, request.signal);
+  } catch {
+    report(started, "preset_unavailable");
+    return unavailable();
+  }
+  const hit = bundled ?? cache.get(policy.client, id);
+  const action = hit ? "download" : download ? "both" : "generation";
+  const denial = hit && !download ? null : await reserve(policy, action, request.signal);
   if (denial) {
     report(started, denial.status === 429 ? "quota" : "storage");
     return denial;
   }
+  if (hit) {
+    report(started, bundled ? "preset" : "cached");
+    return hit;
+  }
+
   try {
-    const wav = await generateAudio(options, policy.key, request.signal);
+    const wav = await generate(options, policy.key, request.signal);
+    cache.put(policy.client, id, wav);
     report(started, "generated");
     return wav;
   } catch (error) {

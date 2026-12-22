@@ -19,6 +19,7 @@
 
 # production
 /build
+/hosted-presets/
 
 # misc
 .DS_Store
