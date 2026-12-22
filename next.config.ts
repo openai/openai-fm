@@ -19,6 +19,9 @@ const CSP = [
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: import.meta.dirname,
+  outputFileTracingIncludes: {
+    "/api/generate": ["./hosted-presets/*.wav"],
+  },
   output: process.env.FM_STANDALONE === "1" ? "standalone" : undefined,
   devIndicators: false,
   async headers() {

@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
 import https from "node:https";
 import { test } from "node:test";
 import { POST as download } from "../src/app/api/download/route.ts";
 import { POST as generate } from "../src/app/api/generate/route.ts";
 import { POST as share } from "../src/app/api/share/route.ts";
+import { hostedRecording } from "../src/hosted/recording.ts";
+import { wavHeader } from "../src/lib/generateAudio.ts";
+import { DEFAULT_LIBRARY } from "../src/lib/library.ts";
 
 Object.assign(process.env, {
   FM_HOSTED: "1", FM_HOSTED_KEY: "example", FM_DAILY_LIMIT: "3", FM_WEEKLY_LIMIT: "2",
@@ -95,4 +99,61 @@ test("quota denials, unknown results and database failures never open a paid soc
   }
   assert.equal(socket.mock.callCount(), 0);
   assert.doesNotMatch(JSON.stringify(log.mock.calls.map(c => c.arguments)), /private|192\.0|example/);
+});
+
+test("only successful recordings are reused and exporting a hit still checks storage", async t => {
+  const provider = t.mock.fn(async () => new Uint8Array([1, 2]));
+  const sql = t.mock.method(globalThis, "fetch", async () => decision("allowed"));
+  const log = t.mock.method(console, "info", (_message: string, _details: { outcome: string }) => {});
+  const record = (download = false) => hostedRecording(request(), options, download, provider);
+  await assert.rejects(hostedRecording(request(), options, false, async () => { throw new Error(); }));
+  const result = await record();
+  assert.deepEqual(result, new Uint8Array([1, 2]));
+  assert.deepEqual(await record(), result);
+  assert.equal(sql.mock.callCount(), 2);
+  assert.equal(provider.mock.callCount(), 1);
+  sql.mock.mockImplementation(async () => decision("download"));
+  const denied = await record(true);
+  assert.ok(denied instanceof Response);
+  assert.equal(denied.status, 429);
+  assert.equal(provider.mock.callCount(), 1);
+  assert.deepEqual(log.mock.calls.map(c => c.arguments[1].outcome),
+    ["provider_error", "generated", "cached", "quota"]);
+});
+
+test("an interrupted preset read cannot fall back to a paid generation", async t => {
+  t.mock.method(fs, "readFile", async () => { throw new DOMException("Timed out", "AbortError"); });
+  const sql = t.mock.method(globalThis, "fetch", async () => decision("allowed"));
+  const provider = t.mock.fn(async () => assert.fail("unexpected provider"));
+  const result = await hostedRecording(request(), { ...DEFAULT_LIBRARY, voice: "marin" }, false, provider);
+  assert.ok(result instanceof Response);
+  assert.equal(result.status, 503);
+  assert.equal(sql.mock.callCount(), 0);
+  assert.equal(provider.mock.callCount(), 0);
+});
+
+test("bundled playback is free but both export paths reserve a download", async t => {
+  const { input, prompt } = DEFAULT_LIBRARY;
+  const body = new URLSearchParams({ input, prompt, voice: "marin" });
+  const wav = Buffer.concat([wavHeader(2), Buffer.alloc(2)]);
+  t.mock.method(fs, "readFile", async () => wav);
+  const socket = t.mock.method(https, "request", () => { throw new Error("unexpected provider"); });
+  const actions: (string | null)[][] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    assert.ok(typeof init.body === "string");
+    actions.push(JSON.parse(init.body).params.slice(1));
+    return decision(actions.length === 1 ? "allowed" : "download");
+  });
+
+  const play = await generate(request(body));
+  assert.deepEqual(Buffer.from(await play.arrayBuffer()), wav);
+  assert.equal(actions.length, 0);
+  assert.equal((await download(request())).status, 204);
+  assert.equal((await download(request())).status, 429);
+  body.set("intent", "download");
+  const denied = await generate(request(body));
+  assert.equal(denied.status, 429);
+  assert.equal(denied.body, null);
+  assert.deepEqual(actions, [[null, "2"], [null, "2"], [null, "2"]]);
+  assert.equal(socket.mock.callCount(), 0);
 });

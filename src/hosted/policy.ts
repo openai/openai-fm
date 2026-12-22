@@ -92,3 +92,7 @@ export async function reserve(policy: Policy, action: Action, signal: AbortSigna
   }
   return unavailable();
 }
+
+export function report(started: number, outcome: string) {
+  console.info("Hosted demo", { outcome, elapsedMs: Date.now() - started });
+}
