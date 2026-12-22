@@ -8,11 +8,12 @@
 - `public`: Static assets including `screenshot.jpg`. Add new static files here.
 
 ## Build, Test, and Development Commands
-- `npm install`: Install dependencies.
-- `npm run dev`: Start the dev server (Turbopack) at `http://localhost:3000`.
-- `npm run build`: Produce a production build.
-- `npm run start`: Serve the production build.
-- `npm run lint`: Run ESLint (Next.js config); fix style issues before opening a PR.
+- Use Node.js 22 to match CI. Run `npm ci` to install the locked dependencies.
+- `npm run dev` starts the Turbopack dev server at `http://localhost:3000`.
+- `npm run build` produces a production build.
+- `npm run start` serves the production build.
+- `npm run lint` checks the Next.js Core Web Vitals and TypeScript rules.
+- `npm test` runs the Node.js tests in `tests/*.test.mjs`.
 
 ## Coding Style & Naming Conventions
 - TypeScript + React function components; add `"use client"` to client components that touch browser APIs.
@@ -21,12 +22,12 @@
 - Styling via Tailwind utility classes; prefer existing UI primitives over ad-hoc inline styles.
 
 ## Testing Guidelines
-- No automated test suite is defined yet. Run `npm run lint` and manually verify key flows: generate, play/pause, download, share (with Postgres configured), and fallback handling when service workers are missing.
-- If you add tests, colocate them near the feature or under `__tests__`, and cover store updates, API route behavior, and UI states. Document new commands in this file.
+- Add regression tests under `tests/` with the `.test.mjs` suffix so `npm test` picks them up.
+- Manually check affected flows such as playback, download, sharing (with Postgres configured), and playback before the service worker takes control.
 
 ## Commit & Pull Request Guidelines
 - Use short, imperative commit messages (e.g., `add voice picker guard`). Keep commits focused.
-- Before a PR: `npm run lint`; for larger changes also run `npm run build`.
+- Before opening a PR, run `npm run lint`, `npm test`, and `npm run build`.
 - PR description should include: summary, linked issue (if any), notes on env/config changes, and screenshots or recordings for UI changes. Mention manual verification steps taken.
 
 ## Security & Configuration Tips
