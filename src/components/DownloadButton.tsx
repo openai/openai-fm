@@ -64,7 +64,7 @@ export default function DownloadButton() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
         // update file name when updating the service worker to avoid cache issues
-        .register("/worker-444eae9e2e1bdd6edd8969f319655e70.js")
+        .register("/worker-fde83f8a10802a0aef280decffbc4f2c.js")
         .catch((err) => console.error("SW registration failed", err));
     }
   }, []);
