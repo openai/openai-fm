@@ -1,4 +1,4 @@
-import { readingEvent, REALTIME_URL, type SpeechOptions } from "./realtime";
+import { readingEvent, REALTIME_URL, type SpeechOptions } from "./realtime.ts";
 
 export function getCodeSnippet(language: string, options: SpeechOptions): string {
   const event = JSON.stringify(readingEvent(options), null, 2);
@@ -33,9 +33,10 @@ with wave.open("speech.wav", "wb") as output:
     output.setparams((1, 2, 24000, 0, "NONE", "NONE"))
     output.writeframes(audio)
 `;
-    case "js":
+    case "ts":
       return `// npm install ws
-// Save as speech.mjs and run with node speech.mjs
+// npm install -D @types/node @types/ws
+// Save as speech.mts and run with node speech.mts
 import { writeFileSync } from "node:fs";
 import WebSocket from "ws";
 
@@ -44,7 +45,7 @@ const request = ${event};
 const socket = new WebSocket(url, {
   headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY },
 });
-const chunks = [];
+const chunks: Buffer[] = [];
 const timer = setTimeout(() => socket.terminate(), 60000);
 socket.on("open", () => socket.send(JSON.stringify(request)));
 socket.on("close", () => {

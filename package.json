@@ -2,6 +2,7 @@
   "name": "openai-fm",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": "26.x"
   },
@@ -13,11 +14,11 @@
     }
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --experimental-test-module-mocks --test tests/*.test.ts",
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "biome lint --error-on-warnings .",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
     "package": "bash scripts/package.sh"
@@ -43,16 +44,14 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.2",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.16",
-    "typescript": "^5"
+    "typescript": "7.0.2"
   }
 }

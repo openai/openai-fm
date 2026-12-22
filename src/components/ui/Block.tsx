@@ -36,6 +36,7 @@ export const Block: React.FC<BlockProps> = ({
           <div className="flex">
             {tabs.map((tab) => (
               <button
+                type="button"
                 key={tab.id}
                 onClick={() => onChange?.(tab.id)}
                 className={clsx(

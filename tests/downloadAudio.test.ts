@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
-
-const { downloadAudio } = tsRequire("../src/lib/downloadAudio.ts", import.meta.url);
+import { downloadAudio } from "../src/lib/downloadAudio.ts";
 
 test("reject non-audio and empty responses before creating links", () => {
   for (const blob of [
@@ -14,21 +12,22 @@ test("reject non-audio and empty responses before creating links", () => {
 });
 
 test("name the download from the blob type and release the URL even if clicking fails", (t) => {
-  const urls = [];
-  const revoked = [];
-  const saved = [];
+  const urls: string[] = [];
+  const revoked: string[] = [];
+  const saved: string[] = [];
   let fail = false;
   t.mock.method(URL, "createObjectURL", () => {
     const url = `blob:audio-${urls.length}`;
     urls.push(url);
     return url;
   });
-  t.mock.method(URL, "revokeObjectURL", (url) => revoked.push(url));
-  const attached = new Set();
-  globalThis.document = {
-    body: { appendChild(link) { attached.add(link); } },
+  t.mock.method(URL, "revokeObjectURL", (url: string) => revoked.push(url));
+  const attached = new Set<object>();
+  const document = {
+    body: { appendChild(link: object) { attached.add(link); } },
     createElement() {
       return {
+        download: "",
         click() {
           if (fail) throw new Error("Click failed");
           saved.push(this.download);
@@ -37,7 +36,8 @@ test("name the download from the blob type and release the URL even if clicking 
       };
     },
   };
-  t.after(() => { delete globalThis.document; });
+  Object.defineProperty(globalThis, "document", { value: document, configurable: true });
+  t.after(() => { Reflect.deleteProperty(globalThis, "document"); });
 
   for (const type of ["audio/mpeg", "audio/wav;rate=24000"]) {
     downloadAudio(new Blob(["audio"], { type }), "test");

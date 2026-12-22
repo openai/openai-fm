@@ -1,7 +1,7 @@
-import { generateAudio, GenerationError } from "@/lib/generateAudio";
-import { MODEL_ACCESS_MESSAGE } from "@/lib/realtime";
-import { parseSpeechOptions } from "@/lib/speechOptions";
-import { readSpeechBody } from "../readSpeechBody";
+import { generateAudio, GenerationError } from "../../../lib/generateAudio.ts";
+import { MODEL_ACCESS_MESSAGE } from "../../../lib/realtime.ts";
+import { parseSpeechOptions } from "../../../lib/speechOptions.ts";
+import { readSpeechBody } from "../readSpeechBody.ts";
 
 export const runtime = "nodejs";
 export const maxDuration = 65;

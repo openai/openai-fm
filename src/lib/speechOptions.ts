@@ -3,7 +3,7 @@ import {
   MAX_INPUT_LENGTH,
   MAX_PROMPT_LENGTH,
   VOICES,
-} from "./library";
+} from "./library.ts";
 
 // Check both incoming submissions and records saved by previous app versions.
 export function parseSpeechOptions(value: unknown) {

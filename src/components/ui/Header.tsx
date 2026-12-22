@@ -1,6 +1,5 @@
 import { useAudioClip } from "@/hooks/useAudioClip";
 import { Switcher } from "./Switcher";
-import clsx from "clsx";
 import { External } from "./Icons";
 
 interface HeaderProps {
@@ -14,23 +13,22 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
   return (
     <header className="flex w-full max-w-(--page-max-width) mx-auto mb-12 md:mb-8">
       <div className="grid grid-cols-12 gap-x-3">
-        <div className="col-span-2 order-1 mb-8 md:mb-0">
-          <div
-            className={clsx(
-              "relative top-[0.0875rem]",
-              devMode && "cursor-pointer"
-            )}
-            onClick={() => {
-              if (!devMode) {
-                return;
-              }
-
-              playToggle();
-              setDevMode(false);
-            }}
-          >
+        <div className="col-span-2 order-1 mb-8 md:mb-0 relative top-[0.0875rem]">
+          {devMode ? (
+            <button
+              type="button"
+              aria-label="Back to voice editor"
+              className="block cursor-pointer"
+              onClick={() => {
+                playToggle();
+                setDevMode(false);
+              }}
+            >
+              <Logo />
+            </button>
+          ) : (
             <Logo />
-          </div>
+          )}
         </div>
         <div className="col-span-12 md:col-span-7 xl:col-span-6 order-3 md:order-2">
           <div className="text-balance">
@@ -42,6 +40,7 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
               className="uppercase hover:text-current/70 transition-colors inline-block"
               href="https://developers.openai.com/api/docs/guides/realtime"
               target="_blank"
+              rel="noopener noreferrer"
             >
               <span className="flex items-center gap-x-1">
                 Start building
@@ -73,6 +72,7 @@ const Logo = () => {
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
     >
+      <title>OpenAI.fm</title>
       <path d="M75.6426 13.5056V4.13491H78.4612V5.23624C78.9279 4.45224 79.8799 3.94824 81.0559 3.94824C82.2879 3.94824 83.3146 4.47091 83.9119 5.51624C84.5466 4.54557 85.6666 3.94824 86.9359 3.94824C89.0826 3.94824 90.4826 5.32958 90.4826 7.58824V13.5056H87.6639V8.05491C87.6639 6.93491 87.1226 6.33757 86.2826 6.33757H86.2452C85.1999 6.33757 84.4719 7.28957 84.4719 8.50291V13.5056H81.6532V8.05491C81.6532 6.93491 81.1119 6.33757 80.2719 6.33757H80.2346C79.1892 6.33757 78.4612 7.28957 78.4612 8.50291V13.5056H75.6426Z" />
       <path d="M69.657 13.5061V6.30079H67.7344V4.13545H69.657V3.59412C69.657 1.57812 70.5717 0.439453 72.7557 0.439453H75.1264V2.64212H73.577C72.6624 2.64212 72.4197 2.88479 72.4197 3.79945V4.13545H74.641V6.30079H72.4197V13.5061H69.657Z" />
       <path d="M66.1772 13.6921C65.2625 13.6921 64.4785 12.9268 64.4785 11.9935C64.4785 11.0601 65.2625 10.3135 66.1772 10.3135C67.1105 10.3135 67.8758 11.0601 67.8758 11.9935C67.8758 12.9268 67.1105 13.6921 66.1772 13.6921Z" />

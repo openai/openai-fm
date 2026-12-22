@@ -1,16 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
-
-const { getCodeSnippet } = tsRequire(
-  "../src/lib/codeSnippet.ts",
-  import.meta.url
-);
-const { readingEvent, REALTIME_URL } = tsRequire(
-  "../src/lib/realtime.ts",
-  import.meta.url
-);
-const { LIBRARY, VOICES } = tsRequire("../src/lib/library.ts", import.meta.url);
+import { getCodeSnippet } from "../src/lib/codeSnippet.ts";
+import { readingEvent, REALTIME_URL } from "../src/lib/realtime.ts";
+import { LIBRARY, VOICES } from "../src/lib/library.ts";
 
 test("the examples and the server send the same event for every preset and literal", () => {
   for (const options of [
@@ -18,12 +10,12 @@ test("the examples and the server send the same event for every preset and liter
     {
       voice: "quote\" and apostrophe' and `backtick`\nnext line",
       input: 'She said "hello"\nC:\\audio\\test 🎙️',
-      prompt: 'Use "quotes" and ${literal} text.\nEnd with "',
+      prompt: `Use "quotes" and \${literal} text.\nEnd with "`,
     },
   ]) {
     const event = getCodeSnippet("json", options);
     assert.deepEqual(JSON.parse(event), readingEvent(options));
-    for (const lang of ["js", "py"]) {
+    for (const lang of ["ts", "py"]) {
       const code = getCodeSnippet(lang, options);
       assert.ok(code.includes(REALTIME_URL));
       assert.ok(code.includes(`request = ${event}`));

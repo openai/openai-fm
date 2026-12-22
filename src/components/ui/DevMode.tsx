@@ -79,7 +79,7 @@ export const DevMode: React.FC = () => {
         title="Code snippet"
         tabs={[
           { id: "py", labelMobile: "PY", labelDesktop: "Python" },
-          { id: "js", labelMobile: "JS", labelDesktop: "JavaScript" },
+          { id: "ts", labelMobile: "TS", labelDesktop: "TypeScript" },
           { id: "json", labelMobile: "JSON", labelDesktop: "JSON" },
         ]}
       >
@@ -93,12 +93,12 @@ export const DevMode: React.FC = () => {
             theme={fmTheme}
           />
         </div>
-        <div id="js" className={clsx(s.Container, "bg-screen")}>
+        <div id="ts" className={clsx(s.Container, "bg-screen")}>
           <CodeMirror
-            value={getCodeSnippet("js", { input, prompt, voice })}
+            value={getCodeSnippet("ts", { input, prompt, voice })}
             editable={false}
             height={height}
-            extensions={[javascript(), editorTheme]}
+            extensions={[javascript({ typescript: true }), editorTheme]}
             basicSetup={setup}
             theme={fmTheme}
           />

@@ -5,6 +5,7 @@ type IconProps = {
 export const Regenerate = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -29,6 +30,7 @@ export const Regenerate = (props: IconProps) => {
 export const Shuffle = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -53,6 +55,7 @@ export const Shuffle = (props: IconProps) => {
 export const Download = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -77,6 +80,7 @@ export const Download = (props: IconProps) => {
 export const Share = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -101,6 +105,7 @@ export const Share = (props: IconProps) => {
 export const Play = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -120,6 +125,7 @@ export const Play = (props: IconProps) => {
 export const Copy = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -139,6 +145,7 @@ export const Copy = (props: IconProps) => {
 export const Docs = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -163,6 +170,7 @@ export const Docs = (props: IconProps) => {
 export const Refresh = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -178,6 +186,7 @@ export const Refresh = (props: IconProps) => {
 export const Check = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="36"
       height="36"
       viewBox="0 0 36 36"
@@ -197,6 +206,7 @@ export const Check = (props: IconProps) => {
 export const External = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="24"
       height="24"
       viewBox="0 0 24 24"
@@ -216,6 +226,7 @@ export const External = (props: IconProps) => {
 export const Waveform = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="24"
       height="24"
       viewBox="0 0 24 24"
@@ -235,6 +246,7 @@ export const Waveform = (props: IconProps) => {
 export const Code = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="32"
       height="32"
       viewBox="0 0 32 32"
@@ -254,6 +266,7 @@ export const Code = (props: IconProps) => {
 export const Star = (props: IconProps) => {
   return (
     <svg
+      aria-hidden="true"
       width="24"
       height="24"
       viewBox="0 0 24 24"

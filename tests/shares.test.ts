@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
+import { parseSavedSpeechOptions, parseSpeechOptions } from "../src/lib/speechOptions.ts";
+import { GET, POST } from "../src/app/api/share/route.ts";
 
 // Never use a developer’s database in the no-storage tests.
 delete process.env.POSTGRES_URL;
 
-const { parseSpeechOptions } = tsRequire(
-  "../src/lib/speechOptions.ts",
-  import.meta.url
-);
-const { GET, POST } = tsRequire("../src/app/api/share/route.ts", import.meta.url);
 const url = "http://localhost/api/share";
 const options = { input: "Let's go!", prompt: "", voice: "coral" };
 
@@ -44,17 +40,20 @@ test("reject an oversized share while reading it, even without Content-Length", 
       controller.enqueue(Buffer.alloc(24_000, " "));
     },
   });
-  const res = await POST(new Request(url, { method: "POST", body, duplex: "half" }));
+  const init = { method: "POST", body, duplex: "half" };
+  const res = await POST(new Request(url, init));
   assert.equal(res.status, 400);
 });
 
 test("Neon stores parameters separately and returns rows for existing short links", async (t) => {
   process.env.POSTGRES_URL = "postgresql://test:mock@db.example.invalid/fm";
   t.after(() => { delete process.env.POSTGRES_URL; });
-  const saved = new Map();
-  const requests = [];
-  t.mock.method(globalThis, "fetch", async (_, init) => {
-    const { query, params } = JSON.parse(init.body);
+  type Query = { query: string; params: string[] };
+  const saved = new Map<string, string[]>();
+  const requests: Query[] = [];
+  t.mock.method(globalThis, "fetch", async (_: string, init: RequestInit) => {
+    assert.ok(typeof init.body === "string");
+    const { query, params }: Query = JSON.parse(init.body);
     requests.push({ query, params });
     const [id, ...values] = params;
     if (query.startsWith("INSERT")) {
@@ -94,7 +93,6 @@ test("without storage, valid requests use the short-link fallback responses", as
 });
 
 test("only old shared links can fall back from a retired voice", () => {
-  const { parseSavedSpeechOptions } = tsRequire("../src/lib/speechOptions.ts", import.meta.url);
   for (const voice of ["fable", "nova", "onyx"]) {
     const saved = { ...options, voice };
     assert.equal(parseSpeechOptions(saved), null);

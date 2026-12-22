@@ -18,7 +18,7 @@ const CSP = [
   .join(" ");
 
 const nextConfig: NextConfig = {
-  outputFileTracingRoot: __dirname,
+  outputFileTracingRoot: import.meta.dirname,
   output: process.env.FM_STANDALONE === "1" ? "standalone" : undefined,
   devIndicators: false,
   async headers() {

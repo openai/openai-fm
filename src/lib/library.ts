@@ -1,4 +1,4 @@
-import { LibraryEntry } from "./types";
+import type { LibraryEntry } from "./types.ts";
 
 export const LIBRARY: Record<string, LibraryEntry> = {
   Calm: {

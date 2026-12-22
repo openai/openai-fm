@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
+import { hostedEnabled, hostedPolicy, reserve, retryAfter } from "../src/hosted/policy.ts";
 
-const { hostedEnabled, hostedPolicy, reserve, retryAfter } =
-  tsRequire("../src/hosted/policy.ts", import.meta.url);
-const settings = {
+const settings: Record<string, string> = {
   FM_HOSTED: "1", FM_HOSTED_KEY: "example", FM_DAILY_LIMIT: "3",
   FM_WEEKLY_LIMIT: "2", POSTGRES_URL: "postgres://user:pass@db-pooler.example.invalid/db",
   VERCEL: "1", OPENAI_API_KEY: "",
@@ -30,7 +28,7 @@ test("short links alone keep the sample path. Partial hosted settings cannot use
     delete process.env[key];
   }
   Object.assign(process.env, settings);
-  assert.equal(hostedPolicy(request()).client, createHash("sha256").update("192.0.2.1").digest("hex"));
+  assert.equal(hostedPolicy(request())?.client, createHash("sha256").update("192.0.2.1").digest("hex"));
   for (const bad of ["", "192.0.2.1,192.0.2.2", "unknown", "fe80::1%1"]) {
     assert.equal(hostedPolicy(request(bad)), null);
   }
@@ -61,12 +59,13 @@ test("reset is UTC midnight, or Monday midnight for downloads", () => {
 
 test("storage failure and aborted admission fail closed without retries", async t => {
   Object.assign(process.env, settings);
-  const fetch = t.mock.method(globalThis, "fetch", async () => { throw Error("private"); });
+  const fetch = t.mock.method(globalThis, "fetch", async (_url: string, _init: RequestInit) => { throw new Error("private"); });
   const policy = hostedPolicy(request());
+  assert.ok(policy);
   const result = await reserve(policy, "both", new AbortController().signal);
-  assert.equal(result.status, 503);
-  assert.equal(await result.text(), "");
-  assert.equal((await reserve(policy, "both", AbortSignal.abort())).status, 503);
+  assert.equal(result?.status, 503);
+  assert.equal(await result?.text(), "");
+  assert.equal((await reserve(policy, "both", AbortSignal.abort()))?.status, 503);
   assert.equal(fetch.mock.callCount(), 1);
-  assert.equal(fetch.mock.calls[0].arguments[1].redirect, "error");
+  assert.equal(fetch.mock.calls[0].arguments[1]?.redirect, "error");
 });

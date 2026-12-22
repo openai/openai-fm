@@ -1,4 +1,3 @@
-import * as React from "react";
 import * as Switch from "@radix-ui/react-switch";
 import s from "./Switcher.module.css";
 import { useAudioClip } from "@/hooks/useAudioClip";

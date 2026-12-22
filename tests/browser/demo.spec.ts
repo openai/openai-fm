@@ -6,6 +6,23 @@ const silence = Buffer.alloc(3 * 24000 * 2);
 const body = Buffer.concat([wavHeader(silence.length), silence]);
 const audio = { contentType: "audio/wav", body };
 
+test.describe("legacy service workers", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  for (const path of [
+    "/worker-444eae9e2e1bdd6edd8969f319655e70.js",
+    "/worker-fde83f8a10802a0aef280decffbc4f2c.js",
+  ]) {
+    test(`${path} installs and unregisters itself`, async ({ page }) => {
+      await page.goto("/");
+      await page.evaluate((url) => navigator.serviceWorker.register(url), path);
+      await expect.poll(() => page.evaluate(async () =>
+        (await navigator.serviceWorker.getRegistrations()).length
+      )).toBe(0);
+    });
+  }
+});
+
 test("production server runs without API or database credentials", async ({
   request,
   page,
@@ -153,16 +170,20 @@ test("code view reflects the chosen voice and script on a narrow screen", async 
   await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
   await page.getByRole("switch", { name: "Show code" }).click();
   await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
-  for (const name of ["PY", "JS", "JSON"]) {
+  for (const name of ["PY", "TS", "JSON"]) {
     await page.getByRole("button", { name, exact: true }).click();
     const code = page.locator(".cm-content");
     await expect(code).toContainText("response.create");
     await expect(code).toContainText("cedar");
     await expect(code).toContainText("Hello!");
+    if (name === "TS") await expect(code).toContainText("node speech.mts");
   }
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth)
   ).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "Back to voice editor" }).press("Enter");
+  await expect(page.getByLabel("Script")).toHaveValue("Hello!");
+  await expect(page.getByRole("switch", { name: "Show code" })).not.toBeChecked();
 });
 
 test("Copy reports failure, retries and resets when the snippet changes", async ({ page }) => {
@@ -187,8 +208,15 @@ test("Copy reports failure, retries and resets when the snippet changes", async 
   await copy.click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   await expect(alert).toHaveCount(0);
-  await page.getByRole("button", { name: "JavaScript" }).click();
+  await page.getByRole("button", { name: "TypeScript" }).click();
   await expect(copy).toBeVisible({ timeout: 750 });
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => {
+      if (!text.includes("node speech.mts") || !text.includes("const chunks: Buffer[]")) {
+        throw new Error("expected the TypeScript snippet");
+      }
+    };
+  });
   await copy.click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
 });

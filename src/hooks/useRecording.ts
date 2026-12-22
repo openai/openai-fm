@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { downloadAudio } from "@/lib/downloadAudio";
-import { MODEL_ACCESS_MESSAGE } from "@/lib/realtime";
-import { appStore } from "@/lib/store";
+import { downloadAudio } from "../lib/downloadAudio.ts";
+import { MODEL_ACCESS_MESSAGE } from "../lib/realtime.ts";
+import { appStore } from "../lib/store.ts";
 
 const messages: Record<number | "model_not_found", string> = {
   model_not_found: MODEL_ACCESS_MESSAGE,
@@ -114,7 +114,8 @@ export function useRecording() {
     // suspended. Only connect the visualizer to a running context.
     try {
       if (typeof AudioContext !== "undefined") {
-        const ctx = context.current ??= new AudioContext();
+        context.current ??= new AudioContext();
+        const ctx = context.current;
         if (ctx.state === "running") {
           const meter = ctx.createAnalyser();
           meter.fftSize = 256;
@@ -129,7 +130,7 @@ export function useRecording() {
 
     try {
       // A second click must reach play() inside the user gesture, before any await.
-      const blob = (request.blob ??= await request.audio);
+      request.blob ??= await request.audio;
       if (player.current !== audio) return;
       audio.onerror = failed;
       audio.onplay = () => {
@@ -140,7 +141,7 @@ export function useRecording() {
         if (audio.error) failed();
         else stop();
       };
-      audio.src = URL.createObjectURL(blob);
+      audio.src = URL.createObjectURL(request.blob);
       await audio.play();
     } catch (reason) {
       if (player.current !== audio) return;
@@ -167,11 +168,11 @@ export function useRecording() {
     const request = getRecording();
     setDownloading(true);
     try {
-      const blob = (request.blob ??= await request.audio);
+      request.blob ??= await request.audio;
       if (pendingDownload.current !== token) return;
       const { voice, selectedEntry } = appStore.getState();
       const vibe = selectedEntry?.name.toLowerCase().replace(/ /g, "-") ?? "audio";
-      downloadAudio(blob, `openai-fm-${voice}-${vibe}`);
+      downloadAudio(request.blob, `openai-fm-${voice}-${vibe}`);
       pendingDownload.current = null;
       setDownloading(false);
     } catch (reason) {

@@ -12,17 +12,19 @@
 - `npm run dev` starts the Turbopack dev server at `http://localhost:3000`.
 - `npm run build` produces a production build.
 - `npm run start` serves the production build.
-- `npm run lint` checks the Next.js Core Web Vitals and TypeScript rules.
-- `npm test` runs the Node.js tests in `tests/*.test.mjs`.
+- `npm run lint` runs Biome on TypeScript, including React and Next.js rules. Warnings fail the check.
+- `npm run typecheck` runs TypeScript 7 without emitting files.
+- `npm test` runs the Node.js tests in `tests/*.test.ts`.
 
 ## Coding Style & Naming Conventions
-- TypeScript + React function components; add `"use client"` to client components that touch browser APIs.
+- Use TypeScript and ESM for all source and tests. Node.js imports need explicit `.ts` extensions and type-only imports need `import type`.
+- Add `"use client"` to React components that touch browser APIs.
 - Use 2-space indentation; keep imports ordered: core libs, third-party, internal modules.
 - Naming: `PascalCase` for components, `useX` for hooks, `camelCase` for variables/functions, and descriptive file names (e.g., `DownloadButton.tsx`).
 - Styling via Tailwind utility classes; prefer existing UI primitives over ad-hoc inline styles.
 
 ## Testing Guidelines
-- Add regression tests under `tests/` with the `.test.mjs` suffix so `npm test` picks them up.
+- Add regression tests under `tests/` with the `.test.ts` suffix so `npm test` picks them up.
 - Manually check affected flows such as playback, download, sharing (with Postgres configured), and playback before the service worker takes control.
 
 ## Commit & Pull Request Guidelines

@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
-import { parseSavedSpeechOptions, parseSpeechOptions } from "@/lib/speechOptions";
-import { readSpeechBody } from "../readSpeechBody";
+import { parseSavedSpeechOptions, parseSpeechOptions } from "../../../lib/speechOptions.ts";
+import { readSpeechBody } from "../readSpeechBody.ts";
 
 export async function POST(req: Request) {
   const data = await readSpeechBody(req)

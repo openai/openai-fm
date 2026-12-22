@@ -20,7 +20,7 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 
 The code view exports the same `response.create` event as the server. JSON shows the message to send after opening an authenticated [Realtime WebSocket](https://developers.openai.com/api/docs/guides/realtime-websocket). This replaces the old cURL example.
 
-To run a copied example in a trusted local directory, set `OPENAI_API_KEY` in your shell. For Python 3.10+, install `python -m pip install "websockets>=15"`. For Node.js 26, run `npm install ws` and save the example as `speech.mjs`. Each example writes `speech.wav`, overwriting any existing file. Review scripts from shared links before running them.
+To run a copied example in a trusted local directory, set `OPENAI_API_KEY` in your shell. For Python 3.10+, install `python -m pip install "websockets>=15"`. For TypeScript, install `ws` with `npm install ws`, save the example as `speech.mts` and run `node speech.mts` with Node.js 26. For editor type checking, install `npm install -D @types/node @types/ws`. Each example writes `speech.wav`, overwriting any existing file. Review scripts from shared links before running them.
 
 ## How to run
 
@@ -76,6 +76,10 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
 ## Local checks
 
 Stop the development server before running these checks. The tests use no API keys or database credentials.
+
+The project uses TypeScript and ECMAScript modules (ESM). Node.js 26 runs the unit tests directly. Use explicit `.ts` extensions in imports that Node resolves and `import type` for type-only imports.
+
+`npm run lint` runs Biome with the recommended React and Next.js rules. Warnings fail the check. Use `npm run lint -- --write` to apply safe fixes. `npm run typecheck` checks the app and tests with TypeScript 7.
 
 ```bash
 npm ci
