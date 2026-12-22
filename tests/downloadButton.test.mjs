@@ -14,7 +14,9 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
 }).outputText;
 
-for (const failure of ["network", "http", "body", "url", "append", "click"]) {
+for (const failure of [
+  "setup", "network", "http", "body", "empty audio", "HTML", "url", "append", "click",
+]) {
   test(`download recovers from ${failure} failure and permits retry`, async () => {
     let fail = true;
     let downloads = 0;
@@ -33,8 +35,14 @@ for (const failure of ["network", "http", "body", "url", "append", "click"]) {
         return require(name);
       },
       navigator: {},
-      FormData,
-      crypto: { randomUUID: () => "test-generation" },
+      FormData: class extends FormData {
+        constructor() {
+          super();
+          if (fail && failure === "setup") throw new Error("cannot build form");
+        }
+      },
+      // Direct downloads should also work without crypto.randomUUID on retry.
+      crypto: failure === "setup" ? {} : crypto,
       URL: {
         createObjectURL: () => {
           if (fail && failure === "url") throw new Error("cannot create URL");
@@ -65,12 +73,15 @@ for (const failure of ["network", "http", "body", "url", "append", "click"]) {
       },
       fetch: async () => {
         if (fail && failure === "network") throw new Error("offline");
+        const httpError = fail && failure === "http";
         return {
-          ok: !(fail && failure === "http"),
-          status: 500,
+          ok: !httpError,
+          status: httpError ? 500 : 200,
           blob: async () => {
             if (fail && failure === "body") throw new Error("interrupted body");
-            return new Blob(["audio"]);
+            if (fail && failure === "empty audio") return new Blob([], { type: "audio/wav" });
+            if (fail && failure === "HTML") return new Blob(["<html>"], { type: "text/html" });
+            return new Blob(["audio"], { type: "audio/mpeg" });
           },
         };
       },
@@ -85,11 +96,15 @@ for (const failure of ["network", "http", "body", "url", "append", "click"]) {
       assert.equal(downloads, 0, "an error must not be saved as audio");
       assert.equal(renderer.root.findByType("button").props.disabled, false);
       assert.equal(alerts.length, 1);
+      if (failure === "empty audio" || failure === "HTML") {
+        assert.equal(createdUrls.length, 0, "invalid audio must not get a download URL");
+      }
       assert.equal(attached.size, 0, "failed downloads must not leave anchors");
       assert.deepStrictEqual(revokedUrls, createdUrls, "failed downloads must release created URLs");
       fail = false;
       await act(async () => { await renderer.root.findByType("button").props.onClick(); });
       assert.equal(downloads, 1);
+      assert.equal(alerts.length, 1, "a successful retry must not trigger another alert");
       assert.equal(attached.size, 0, "successful downloads must remove anchors");
       assert.deepStrictEqual(revokedUrls, createdUrls, "successful downloads must release created URLs");
       assert.equal(renderer.root.findByType("button").props.disabled, false);

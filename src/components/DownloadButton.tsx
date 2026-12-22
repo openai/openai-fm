@@ -85,19 +85,22 @@ export default function DownloadButton() {
 
     if (!storeUrl) {
       setLoading(true);
-      const form = new FormData();
-      form.append("input", input);
-      form.append("prompt", prompt);
-      form.append("voice", voice);
-      form.append("generation", crypto.randomUUID());
-      form.append("vibe", vibe);
-
       try {
+        const form = new FormData();
+        form.append("input", input);
+        form.append("prompt", prompt);
+        form.append("voice", voice);
+        form.append("vibe", vibe);
+
         const res = await fetch("/api/generate", { method: "POST", body: form });
         if (!res.ok) {
           throw new Error(`Audio generation failed (${res.status})`);
         }
         const blob = await res.blob();
+        if (!blob.size || !blob.type.startsWith("audio/")) {
+          throw new Error("Expected a non-empty audio response");
+        }
+
         const link = document.createElement("a");
         const objectUrl = URL.createObjectURL(blob);
         try {
