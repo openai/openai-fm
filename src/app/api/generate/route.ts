@@ -1,11 +1,8 @@
 import { NextRequest, userAgent } from "next/server";
-
-export const MAX_INPUT_LENGTH = 1000;
-export const MAX_PROMPT_LENGTH = 1000;
+import { MAX_INPUT_LENGTH, MAX_PROMPT_LENGTH, VOICES } from "@/lib/library";
 
 // GET handler that proxies requests to the OpenAI TTS API and streams
 // the response back to the client.
-import { VOICES } from "@/lib/library";
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 

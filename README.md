@@ -43,26 +43,27 @@ For more information about text-to-speech using the OpenAI API, check out our [d
    npm install
    ```
 
-5. **(Optional) Connect to a hosted database:**
+5. **(Optional) Enable short share links**
 
-   To enable sharing, set `POSTGRES_URL` in the project's `.env` file to your hosted PostgreSQL provider's pooled connection string.
+   Without database storage, Share includes the script, vibe, and voice after
+   `#` in the URL. Anyone with the link can read them. For shorter links, set
+   a pooled `POSTGRES_URL` in `.env` and create the `shares` table.
 
    ```bash
-   POSTGRES_URL="<pooled PostgreSQL connection string>"
+   POSTGRES_URL="postgresql://username:password@host-pooler.example.com/database_name?sslmode=require"
    ```
 
-   In the same database, run this SQL once before using the Share button. The app reads and writes this table but does not create it:
+   Run this SQL once in the database specified by `POSTGRES_URL`. The app
+   reads and writes this table but does not create it.
 
    ```sql
    CREATE TABLE IF NOT EXISTS shares (
-       id text PRIMARY KEY,
+       id uuid PRIMARY KEY,
        input text NOT NULL,
        prompt text NOT NULL,
        voice text NOT NULL
    );
    ```
-
-   You can skip this step if you only want to generate audio.
 
 6. **Run the app:**
 
