@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { test } from "node:test";
+import { require as tsRequire } from "tsx/cjs/api";
+
+const { generateAudio } = tsRequire("../src/lib/generateAudio.ts", import.meta.url);
+const { readingEvent } = tsRequire("../src/lib/realtime.ts", import.meta.url);
+const options = { input: "Hello?", prompt: "Slowly", voice: "marin" };
+
+function reading() {
+  const controller = new AbortController();
+  const socket = new EventEmitter();
+  const sent = [];
+  socket.send = (event) => sent.push(JSON.parse(event));
+  socket.terminate = () => socket.emit("close");
+  socket.close = () => socket.emit("close");
+  const result = generateAudio(options, "mock", controller.signal, () => socket);
+  socket.emit("open");
+  const message = (event) => socket.emit("message", JSON.stringify(event));
+  const delta = (bytes) => message({
+    type: "response.output_audio.delta",
+    delta: Buffer.from(bytes).toString("base64"),
+  });
+  const done = (status) => message({ type: "response.done", response: { status } });
+  return { controller, socket, result, sent, message, delta, done };
+}
+
+test("one independent reading produces an ordered mono 24 kHz PCM WAV", async () => {
+  const { sent, result, delta, message, done } = reading();
+  assert.deepEqual(sent, [readingEvent(options)]);
+  const { response } = sent[0];
+  assert.equal(response.input[0].content[0].text, options.input);
+  assert.equal(response.audio.output.voice, "marin");
+  assert.match(response.instructions, /Slowly/);
+  delta([1, 2]);
+  delta([3, 4]);
+  message({ type: "response.output_audio.done" });
+  done("completed");
+  const wav = await result;
+  assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+  assert.equal(wav.readUInt32LE(4), wav.length - 8);
+  assert.equal(wav.toString("ascii", 8, 16), "WAVEfmt ");
+  assert.equal(wav.readUInt16LE(22), 1);
+  assert.equal(wav.readUInt32LE(24), 24000);
+  assert.equal(wav.readUInt16LE(34), 16);
+  assert.equal(wav.readUInt32LE(40), 4);
+  assert.deepEqual([...wav.subarray(44)], [1, 2, 3, 4]);
+});
+
+test("no partial, empty, corrupt or oversized recordings escape", async () => {
+  for (const simulate of [
+    ({ done }) => done("completed"),
+    ({ delta, done }) => { delta([1]); done("completed"); },
+    ({ delta, message, done }) => {
+      delta([1, 2]);
+      message({ type: "response.output_audio.done" });
+      done("incomplete");
+    },
+    ({ delta }) => delta(Buffer.alloc(4_000_002)),
+    ({ message }) => message({ type: "response.output_audio.delta", delta: "QQ?!Q=" }),
+    ({ socket }) => socket.emit("message", "{"),
+    ({ socket }) => socket.emit("close"),
+    ({ socket }) => socket.emit("error", new Error("private")),
+  ]) {
+    const request = reading();
+    simulate(request);
+    await assert.rejects(request.result, { status: 502, message: "Audio generation failed" });
+  }
+});
+
+test("rate limits, caller abort and deadline all close the connection", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const rate = reading();
+  rate.message({ type: "error", error: { code: "rate_limit_exceeded" } });
+  await assert.rejects(rate.result, { status: 429 });
+
+  const cancelled = reading();
+  const terminate = t.mock.method(cancelled.socket, "terminate");
+  cancelled.controller.abort();
+  await assert.rejects(cancelled.result, { name: "AbortError" });
+  assert.equal(terminate.mock.callCount(), 1);
+
+  const slow = reading();
+  t.mock.timers.tick(60_000);
+  await assert.rejects(slow.result, { status: 504 });
+});
