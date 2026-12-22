@@ -51,7 +51,7 @@ test("valid requests reach the missing-key check without contacting OpenAI", asy
   }
 });
 
-test("only explicit model denials get access guidance on a rejected handshake", async (t) => {
+test("only explicit key and model errors get guidance on a rejected handshake", async (t) => {
   // Let ws handle the upgrade request but replace the network transport.
   let response;
   t.mock.method(https, "request", () => {
@@ -63,7 +63,15 @@ test("only explicit model denials get access guidance on a rejected handshake", 
   process.env.OPENAI_API_KEY = "mock";
   t.after(() => { delete process.env.OPENAI_API_KEY; });
   const denial = JSON.stringify({ error: { code: "model_not_found", message: "private" } });
+  const invalidKey = JSON.stringify({ error: { code: "invalid_api_key", message: "private" } });
   for (const [statusCode, body, status, code = null] of [
+    [401, invalidKey, 503],
+    [403, invalidKey, 503],
+    [401, "<html>private</html>", 502],
+    [401, denial, 502],
+    [401, " ".repeat(8192) + invalidKey, 502],
+    [404, invalidKey, 404],
+    [429, invalidKey, 429],
     [403, denial, 403, "model_not_found"],
     [404, denial, 404, "model_not_found"],
     [403, '{"error":{"code":"other"}}', 403],
