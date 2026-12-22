@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { preset, recordingId } from "@/hosted/cache";
-import { hostedEnabled, hostedPolicy } from "@/hosted/policy";
-import { DEFAULT_LIBRARY } from "@/lib/library";
+import { preset, recordingId } from "../../../hosted/cache.ts";
+import { hostedEnabled, hostedPolicy } from "../../../hosted/policy.ts";
+import { DEFAULT_LIBRARY } from "../../../lib/library.ts";
 
 // Read a single known recording with no generation or quota fallback.
 export async function GET(request: Request) {

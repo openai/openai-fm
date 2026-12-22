@@ -1,70 +1,107 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { test } from "node:test";
-import { runInNewContext } from "node:vm";
-import { require as tsRequire } from "tsx/cjs/api";
-import ts from "typescript";
+import { mock, test, type TestContext } from "node:test";
+import { MODEL_ACCESS_MESSAGE, type SpeechOptions } from "../src/lib/realtime.ts";
 
-const { MODEL_ACCESS_MESSAGE } = tsRequire("../src/lib/realtime.ts", import.meta.url);
-const source = new URL("../src/hooks/useRecording.ts", import.meta.url);
-const { outputText } = ts.transpileModule(readFileSync(source, "utf8"), {
-  compilerOptions: {
-    module: ts.ModuleKind.CommonJS,
-    target: ts.ScriptTarget.ES2022,
-  },
-});
+type RecordingFetch = (url: string, options: {
+  method: string;
+  signal: AbortSignal;
+  body?: URLSearchParams;
+}) => Response | Promise<Response>;
 
 function ok() {
   return new Response("audio", { headers: { "Content-Type": "audio/wav" } });
 }
 
-// Keep hook values between clicks and control the order of media events.
-function player(hosted = false) {
+// Node isolates test files. Reset the simulated hooks and media elements for
+// each test, while importing the same ESM hook that runs in the browser.
+let current: ReturnType<typeof createPlayer>;
+mock.module("react", {
+  exports: {
+    useRef: (value: unknown) => current.ref(value),
+    useState(value: unknown) {
+      const ref = current.ref(value);
+      return [ref.current, (next: unknown) => { ref.current = next; }];
+    },
+    useCallback: (callback: unknown) => callback,
+    useEffect(effect: () => () => void) {
+      current.cleanup ??= effect();
+    },
+  },
+});
+mock.module("../src/lib/store.ts", {
+  exports: {
+    appStore: {
+      getState: () => current.state,
+      useState: (select: (state: SpeechOptions) => boolean) => select(current.state),
+      subscribe(listener: (next: SpeechOptions, previous: SpeechOptions) => void) {
+        current.changed = listener;
+        return () => { current.changed = undefined; };
+      },
+    },
+  },
+});
+mock.module("../src/lib/downloadAudio.ts", {
+  exports: { downloadAudio() { current.downloads++; } },
+});
+
+const { useRecording } = await import("../src/hooks/useRecording.ts");
+const readBlob = globalThis.fetch;
+
+function createPlayer(t: TestContext, hosted: boolean) {
   const state = { input: "あ".repeat(999), prompt: "い".repeat(999), voice: "coral" };
-  const appStore = {
-    getState: () => state,
-    useState: (selector) => selector(state),
-    subscribe: (fn) => { page.changed = fn; return () => { page.changed = null; }; },
-  };
-  const hooks = [];
-  let index;
-  const react = {
-    useRef: (current) => (hooks[index++] ??= { current }),
-    useState(value) {
-      const ref = react.useRef(value);
-      return [ref.current, (next) => (ref.current = next)];
-    },
-    useCallback: (callback) => callback,
-    useEffect: (callback) => { page.cleanup ??= callback(); },
-  };
-  const page = {
-    exports: {},
+  const hooks: { current: unknown }[] = [];
+  let index = 0;
+  let audio: Audio;
+  class Audio {
+    src!: string;
+    error?: object;
+    onplay!: () => void;
+    onpause!: () => void;
+    onerror!: () => void;
+    onended!: () => void;
+    constructor() { audio = this; }
+    async play() { this.onplay(); }
+    pause() {}
+  }
+
+  const serviceWorker: { controller: object | null } = { controller: {} };
+  const fetch = t.mock.fn<RecordingFetch>(ok);
+  t.mock.method(globalThis, "fetch", fetch);
+  Reflect.set(globalThis, "Audio", Audio);
+  Reflect.set(navigator, "serviceWorker", serviceWorker);
+  t.after(() => {
+    current.cleanup?.();
+    Reflect.deleteProperty(globalThis, "Audio");
+    Reflect.deleteProperty(globalThis, "AudioContext");
+    Reflect.deleteProperty(navigator, "serviceWorker");
+  });
+
+  return {
+    state, fetch, serviceWorker, Audio,
     downloads: 0,
-    require: (name) => name === "react" ? react : {
-      appStore,
-      MODEL_ACCESS_MESSAGE,
-      downloadAudio: () => { page.downloads++; },
+    get audio() { return audio; },
+    changed: undefined as ((next: SpeechOptions, previous: SpeechOptions) => void) | undefined,
+    cleanup: undefined as (() => void) | undefined,
+    ref(value: unknown) {
+      hooks[index] ??= { current: value };
+      return hooks[index++];
     },
-    navigator: { serviceWorker: { controller: {} } },
-    URL, URLSearchParams, AbortController, DOMException, state,
-    fetch: ok,
-    Audio: class {
-      constructor() { page.audio = this; }
-      async play() { this.onplay(); }
-      pause() {}
+    render() {
+      index = 0;
+      // biome-ignore lint/correctness/useHookAtTopLevel: This test renderer supplies the mocked React hooks above.
+      return useRecording(hosted);
     },
+    click() { return this.render().play(); },
   };
-  runInNewContext(outputText, page);
-  page.render = () => {
-    index = 0;
-    return page.exports.useRecording(hosted);
-  };
-  page.click = () => page.render().play();
-  return page;
 }
 
-test("an error before onplay does not block the next click", async () => {
-  const p = player();
+function player(t: TestContext, hosted = false) {
+  current = createPlayer(t, hosted);
+  return current;
+}
+
+test("an error before onplay does not block the next click", async (t) => {
+  const p = player(t);
   const normalPlay = p.Audio.prototype.play;
   p.Audio.prototype.play = async function () {
     this.onerror();
@@ -78,11 +115,10 @@ test("an error before onplay does not block the next click", async () => {
   assert.notEqual(p.audio, first);
   assert.equal(p.render().playback, "playing");
   assert.equal(p.render().error, "");
-  p.cleanup();
 });
 
-test("a media error releases Play even when pause arrives first", async () => {
-  const p = player();
+test("a media error releases Play even when pause arrives first", async (t) => {
+  const p = player(t);
   await p.click();
   const old = p.audio;
   old.error = {};
@@ -90,18 +126,17 @@ test("a media error releases Play even when pause arrives first", async () => {
   old.onerror();
   assert.equal(p.render().playback, "idle");
   assert.ok(p.render().error);
-  await assert.rejects(fetch(old.src));
+  await assert.rejects(readBlob(old.src));
   await p.click();
   old.onerror();
   old.onplay();
   old.onended();
   assert.equal(p.render().playback, "playing");
   assert.equal(p.render().error, "");
-  p.cleanup();
 });
 
-test("rejected play can be retried without a media error event", async () => {
-  const p = player();
+test("rejected play can be retried without a media error event", async (t) => {
+  const p = player(t);
   const play = p.Audio.prototype.play;
   p.Audio.prototype.play = () => Promise.reject(new Error("blocked"));
   await p.click();
@@ -110,18 +145,16 @@ test("rejected play can be retried without a media error event", async () => {
   p.Audio.prototype.play = play;
   await p.click();
   assert.equal(p.render().playback, "playing");
-  p.cleanup();
 });
 
 test("retrying blocked playback plays synchronously without a second POST", async (t) => {
-  const p = player();
-  p.fetch = t.mock.fn(ok);
+  const p = player(t);
   const play = p.Audio.prototype.play;
   p.Audio.prototype.play = () => Promise.reject(new DOMException("Blocked", "NotAllowedError"));
   await p.click();
   assert.equal(p.render().playback, "idle");
   assert.match(p.render().error, /Play again/);
-  await assert.rejects(fetch(p.audio.src));
+  await assert.rejects(readBlob(p.audio.src));
 
   const retry = t.mock.fn(play);
   p.Audio.prototype.play = retry;
@@ -132,43 +165,40 @@ test("retrying blocked playback plays synchronously without a second POST", asyn
   assert.equal(p.fetch.mock.callCount(), 1);
   assert.equal(p.render().playback, "playing");
   assert.equal(p.render().error, "");
-  p.cleanup();
 });
 
-test("a suspended analyser leaves native audio connected", async () => {
-  const p = player();
-  p.AudioContext = class { state = "suspended"; close() {} };
+test("a suspended analyser leaves native audio connected", async (t) => {
+  const p = player(t);
+  Reflect.set(globalThis, "AudioContext", class { state = "suspended"; close() {} });
   await p.click();
   assert.equal(p.render().playback, "playing");
   assert.equal(p.render().analyser, null);
   await p.click();
-  p.cleanup();
 });
 
 for (const controller of [null, {}]) {
-  test(`long scripts use one POST and release the blob on Stop (worker ${!!controller})`, async () => {
-    const p = player();
-    p.navigator.serviceWorker.controller = controller;
+  test(`long scripts use one POST and release the blob on Stop (worker ${!!controller})`, async (t) => {
+    const p = player(t);
+    p.serviceWorker.controller = controller;
     let calls = 0;
-    p.fetch = async (url, options) => {
+    p.fetch.mock.mockImplementation(async (url, options) => {
       calls++;
       assert.equal(url, "/api/generate");
       assert.equal(options.method, "POST");
-      for (const key of ["input", "prompt", "voice"]) {
-        assert.equal(options.body.get(key), p.state[key]);
+      for (const key of ["input", "prompt", "voice"] as const) {
+        assert.equal(options.body?.get(key), p.state[key]);
       }
       return ok();
-    };
+    });
     await p.click();
     assert.equal(p.render().playback, "playing");
     assert.equal(calls, 1);
     const src = p.audio.src;
     assert.match(src, /^blob:/);
     await p.click();
-    await assert.rejects(fetch(src));
+    await assert.rejects(readBlob(src));
     await p.click();
     assert.equal(calls, 1);
-    p.cleanup();
   });
 }
 
@@ -178,34 +208,33 @@ for (const [name, response] of Object.entries({
   "empty audio": () => new Response(null, { headers: { "Content-Type": "audio/wav" } }),
   "network failure": () => Promise.reject(new Error("offline")),
 })) {
-  test(name + " before worker activation releases Play", async () => {
-    const p = player();
-    p.navigator.serviceWorker.controller = null;
-    p.fetch = response;
+  test(`${name} before worker activation releases Play`, async (t) => {
+    const p = player(t);
+    p.serviceWorker.controller = null;
+    p.fetch.mock.mockImplementation(response);
     await p.click();
     assert.ok(p.render().error);
     assert.equal(p.render().playback, "idle");
-    p.fetch = ok;
+    p.fetch.mock.mockImplementation(ok);
     await p.click();
     assert.equal(p.render().playback, "playing");
-    p.cleanup();
   });
 }
 
 test("an old model rejection cannot interrupt a new recording", async (t) => {
-  const p = player();
-  t.after(() => p.cleanup());
+  const p = player(t);
   const denied = () => new Response("private", {
     status: 404, headers: { "X-Generation-Error": "model_not_found" },
   });
-  p.fetch = denied;
+  p.fetch.mock.mockImplementation(denied);
   await p.click();
   assert.equal(p.render().error, MODEL_ACCESS_MESSAGE);
-  const { promise, resolve } = Promise.withResolvers();
-  p.fetch = () => promise;
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  p.fetch.mock.mockImplementation(() => promise);
   const pending = p.click();
+  assert.ok(p.changed);
   p.changed({ ...p.state, input: "new" }, p.state);
-  p.fetch = ok;
+  p.fetch.mock.mockImplementation(ok);
   await p.click();
   resolve(denied());
   await pending;
@@ -213,32 +242,28 @@ test("an old model rejection cannot interrupt a new recording", async (t) => {
   assert.equal(p.render().playback, "playing");
 });
 
-test("a late response cannot take over playback after an edit", async () => {
-  const p = player();
-  let release;
-  let signal;
-  p.fetch = (_, options) => {
-    signal = options.signal;
-    return new Promise((resolve) => { release = resolve; });
-  };
+test("a late response cannot take over playback after an edit", async (t) => {
+  const p = player(t);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  p.fetch.mock.mockImplementation(() => promise);
   const first = p.click();
   const oldAudio = p.audio;
+  const { signal } = p.fetch.mock.calls[0].arguments[1];
+  assert.ok(p.changed);
   p.changed({ ...p.state, input: "new" }, p.state);
   assert.equal(signal.aborted, true);
-  p.fetch = ok;
+  p.fetch.mock.mockImplementation(ok);
   await p.click();
-  release(ok());
+  resolve(ok());
   await first;
   assert.equal(oldAudio.src, undefined);
   assert.equal(p.render().playback, "playing");
-  p.cleanup();
 });
 
 test("Play and Download finish from one POST and an edit replaces the recording", async (t) => {
-  const p = player();
-  t.after(() => p.cleanup());
-  const { promise, resolve } = Promise.withResolvers();
-  p.fetch = t.mock.fn(() => promise);
+  const p = player(t);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  p.fetch.mock.mockImplementation(() => promise);
   const pending = [p.click(), p.render().download()];
   assert.equal(p.render().downloading, true);
   resolve(ok());
@@ -252,20 +277,20 @@ test("Play and Download finish from one POST and an edit replaces the recording"
 
   const previous = { ...p.state };
   p.state.input = "Updated";
+  assert.ok(p.changed);
   p.changed(p.state, previous);
   p.fetch.mock.mockImplementation(ok);
   await p.render().download();
   await p.click();
   assert.equal(p.fetch.mock.callCount(), 2);
-  assert.equal(p.fetch.mock.calls[1].arguments[1].body.get("input"), "Updated");
+  assert.equal(p.fetch.mock.calls[1].arguments[1].body?.get("input"), "Updated");
   assert.equal(p.downloads, 2);
   assert.equal(p.render().playback, "playing");
 });
 
 test("a rejected key releases Play and Download for retry without exposing details", async (t) => {
-  const p = player();
-  t.after(() => p.cleanup());
-  p.fetch = t.mock.fn(() => new Response("private key details", { status: 503 }));
+  const p = player(t);
+  p.fetch.mock.mockImplementation(() => new Response("private key details", { status: 503 }));
   await Promise.all([p.click(), p.render().download()]);
   assert.equal(p.fetch.mock.callCount(), 1);
   assert.match(p.render().error, /valid OpenAI API key/);
@@ -284,10 +309,8 @@ test("a rejected key releases Play and Download for retry without exposing detai
 });
 
 test("Play can recover from cancellation followed by a rate limit", async (t) => {
-  const p = player();
-  t.after(() => p.cleanup());
-  const { promise, resolve } = Promise.withResolvers();
-  p.fetch = t.mock.fn(ok);
+  const p = player(t);
+  const { promise, resolve } = Promise.withResolvers<Response>();
   p.fetch.mock.mockImplementationOnce(() => promise);
   p.fetch.mock.mockImplementationOnce(() => new Response(null, { status: 429 }), 1);
   const pending = p.click();
@@ -304,12 +327,12 @@ test("Play can recover from cancellation followed by a rate limit", async (t) =>
   assert.equal(p.fetch.mock.callCount(), 3);
 });
 
-for (const first of ["play", "download"]) {
-  for (const cancel of ["play", "download"]) {
+for (const first of ["play", "download"] as const) {
+  for (const cancel of ["play", "download"] as const) {
     test(`start ${first} first, then cancel only ${cancel} during generation`, async (t) => {
-      const page = player();
-      const { promise, resolve } = Promise.withResolvers();
-      page.fetch = t.mock.fn(() => promise);
+      const page = player(t);
+      const { promise, resolve } = Promise.withResolvers<Response>();
+      page.fetch.mock.mockImplementation(() => promise);
       const other = first === "play" ? "download" : "play";
       const pending = [page.render()[first](), page.render()[other]()];
       await page.render()[cancel]();
@@ -321,17 +344,16 @@ for (const first of ["play", "download"]) {
       assert.equal(page.render().playback, cancel === "play" ? "idle" : "playing");
       assert.equal(page.render().downloading, false);
       assert.equal(page.render().error, "");
-      page.cleanup();
     });
   }
 }
 
-test("cancelling both actions aborts generation when the last one cancels", async () => {
-  const page = player();
-  const { promise, resolve } = Promise.withResolvers();
-  let signal;
-  page.fetch = (_, options) => { signal = options.signal; return promise; };
+test("cancelling both actions aborts generation when the last one cancels", async (t) => {
+  const page = player(t);
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  page.fetch.mock.mockImplementation(() => promise);
   const pending = [page.click(), page.render().download()];
+  const { signal } = page.fetch.mock.calls[0].arguments[1];
   await page.render().download();
   assert.equal(signal.aborted, false);
   await page.click();
@@ -340,18 +362,16 @@ test("cancelling both actions aborts generation when the last one cancels", asyn
   await Promise.all(pending);
   assert.equal(page.downloads, 0);
   assert.equal(page.render().playback, "idle");
-  page.cleanup();
 });
 
 test("hosted exports reserve once per click and denial preserves playback", async t => {
-  const p = player(true);
-  t.after(() => p.cleanup());
-  const calls = [];
-  p.fetch = (url, options) => {
+  const p = player(t, true);
+  const calls: [string, string | null | undefined][] = [];
+  p.fetch.mock.mockImplementation((url, options) => {
     calls.push([url, options.body?.get("intent")]);
     return url === "/api/generate" ? ok() :
       new Response(null, { status: 429, headers: { "X-Demo-Error": "download" } });
-  };
+  });
   await p.render().download();
   await p.click();
   await p.render().download();
@@ -363,20 +383,19 @@ test("hosted exports reserve once per click and denial preserves playback", asyn
 });
 
 test("a cancelled hosted authorization cannot download a later recording", async t => {
-  const p = player(true);
-  t.after(() => p.cleanup());
+  const p = player(t, true);
   await p.click();
-  const { promise, resolve } = Promise.withResolvers();
-  const auth = Promise.withResolvers();
-  p.fetch = (_, options) => {
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  const auth = Promise.withResolvers<AbortSignal>();
+  p.fetch.mock.mockImplementation((_, options) => {
     auth.resolve(options.signal);
     return promise;
-  };
+  });
   const pending = p.render().download();
   const signal = await auth.promise;
   await p.render().download();
   assert.equal(signal.aborted, true);
-  p.fetch = () => new Response(null, { status: 204 });
+  p.fetch.mock.mockImplementation(() => new Response(null, { status: 204 }));
   await p.render().download();
   resolve(new Response(null, { status: 204 }));
   await pending;
@@ -385,14 +404,13 @@ test("a cancelled hosted authorization cannot download a later recording", async
 });
 
 test("hosted errors separate demo quotas, upstream limits and storage failures", async t => {
-  const p = player(true);
-  t.after(() => p.cleanup());
+  const p = player(t, true);
   for (const [status, code, expected] of [
     [429, "generation", /daily/],
     [429, "", /Too many/],
     [503, "unavailable", /temporarily/],
-  ]) {
-    p.fetch = () => new Response("private", { status, headers: { "X-Demo-Error": code } });
+  ] as const) {
+    p.fetch.mock.mockImplementation(() => new Response("private", { status, headers: { "X-Demo-Error": code } }));
     await p.click();
     assert.match(p.render().error, expected);
     assert.equal(p.render().limited, code === "generation");
@@ -400,17 +418,16 @@ test("hosted errors separate demo quotas, upstream limits and storage failures",
 });
 
 test("cancelling a hosted export after Stop keeps the completed recording", async t => {
-  const p = player(true);
-  t.after(() => p.cleanup());
-  const calls = [];
-  const started = Promise.withResolvers();
-  const auth = Promise.withResolvers();
-  p.fetch = url => {
+  const p = player(t, true);
+  const calls: string[] = [];
+  const started = Promise.withResolvers<void>();
+  const auth = Promise.withResolvers<Response>();
+  p.fetch.mock.mockImplementation(url => {
     calls.push(url);
     if (url === "/api/generate") return ok();
     started.resolve();
     return auth.promise;
-  };
+  });
   await p.click();
   await p.click();
   const pending = p.render().download();
@@ -426,14 +443,14 @@ test("cancelling a hosted export after Stop keeps the completed recording", asyn
 
 for (const scenario of ["play", "cancel", "unavailable"]) {
   test(`a Play joining a hosted export respects the result and cancellation (${scenario})`, async t => {
-    const p = player(true);
-    t.after(() => p.cleanup());
-    const initial = Promise.withResolvers();
-    const calls = [];
-    p.fetch = (_, { body }) => {
+    const p = player(t, true);
+    const initial = Promise.withResolvers<Response>();
+    const calls: (string | null)[] = [];
+    p.fetch.mock.mockImplementation((_, { body }) => {
+      assert.ok(body);
       calls.push(body.get("intent"));
       return calls.length === 1 ? initial.promise : ok();
-    };
+    });
     const pending = [p.render().download(), p.click()];
     if (scenario === "cancel") await p.click();
     initial.resolve(new Response(null, {
@@ -451,15 +468,15 @@ for (const scenario of ["play", "cancel", "unavailable"]) {
 
 for (const retry of [false, true]) {
   test(`a cancelled export's late denial leaves Play and any replacement alone (retry=${retry})`, async t => {
-    const p = player(true);
-    t.after(() => p.cleanup());
-    const first = Promise.withResolvers();
-    const calls = [];
-    p.fetch = (url, { body }) => {
+    const p = player(t, true);
+    const first = Promise.withResolvers<Response>();
+    const calls: string[] = [];
+    p.fetch.mock.mockImplementation((url, { body }) => {
       calls.push(url);
       if (url === "/api/download") return new Response(null, { status: 204 });
+      assert.ok(body);
       return body.has("intent") ? first.promise : ok();
-    };
+    });
     const pending = [p.render().download(), p.click()];
     await p.render().download();
     if (retry) pending.push(p.render().download());
@@ -474,15 +491,14 @@ for (const retry of [false, true]) {
 }
 
 test("a playback error does not cancel an independent export awaiting approval", async t => {
-  const p = player(true);
-  t.after(() => p.cleanup());
+  const p = player(t, true);
   await p.click();
-  const started = Promise.withResolvers();
-  const auth = Promise.withResolvers();
-  p.fetch = (_, { signal }) => {
+  const started = Promise.withResolvers<AbortSignal>();
+  const auth = Promise.withResolvers<Response>();
+  p.fetch.mock.mockImplementation((_, { signal }) => {
     started.resolve(signal);
     return auth.promise;
-  };
+  });
   const pending = p.render().download();
   const signal = await started.promise;
   p.audio.onerror();

@@ -18,7 +18,7 @@ const CSP = [
   .join(" ");
 
 const nextConfig: NextConfig = {
-  outputFileTracingRoot: __dirname,
+  outputFileTracingRoot: import.meta.dirname,
   outputFileTracingIncludes: {
     "/api/generate": ["./hosted-presets/*.wav"],
     "/api/hosted-check": ["./hosted-presets/*.wav"],

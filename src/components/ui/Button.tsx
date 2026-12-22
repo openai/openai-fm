@@ -1,6 +1,6 @@
 import { useAudioClip } from "@/hooks/useAudioClip";
 import clsx from "clsx";
-import { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import s from "./Button.module.css";
 
 interface ButtonBaseProps {
@@ -10,7 +10,7 @@ interface ButtonBaseProps {
   selected?: boolean;
   disabled?: boolean;
   block?: boolean;
-  ["aria-label"]?: string;
+  "aria-label"?: string;
 }
 
 type ButtonProps = ButtonBaseProps &

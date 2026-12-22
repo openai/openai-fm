@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Play } from "./ui/Icons";
 import { Button } from "./ui/Button";
 import type { useRecording } from "@/hooks/useRecording";
@@ -16,6 +16,7 @@ const PlayingWaveform = ({
       const height = `${Math.min(Math.max(level * 30, 0.2), 1.9) * 100}%`;
       return (
         <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: Each bar is a fixed display slot. Only its height changes.
           key={idx}
           className={`w-[2px] bg-white transition-all duration-150 rounded-[2px] absolute top-1/2 -translate-y-1/2 ${
             audioLoaded ? "opacity-100" : s["animate-wave"]

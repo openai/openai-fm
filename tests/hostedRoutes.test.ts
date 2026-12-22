@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import https from "node:https";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
+import { POST as download } from "../src/app/api/download/route.ts";
+import { POST as generate } from "../src/app/api/generate/route.ts";
+import { POST as share } from "../src/app/api/share/route.ts";
+import { hostedRecording } from "../src/hosted/recording.ts";
+import { wavHeader } from "../src/lib/generateAudio.ts";
+import { DEFAULT_LIBRARY } from "../src/lib/library.ts";
 
-const { POST: generate } = tsRequire("../src/app/api/generate/route.ts", import.meta.url);
-const { POST: download } = tsRequire("../src/app/api/download/route.ts", import.meta.url);
-const { POST: share } = tsRequire("../src/app/api/share/route.ts", import.meta.url);
 Object.assign(process.env, {
   FM_HOSTED: "1", FM_HOSTED_KEY: "example", FM_DAILY_LIMIT: "3", FM_WEEKLY_LIMIT: "2",
   OPENAI_API_KEY: "", VERCEL: "1", POSTGRES_URL: "postgres://user:pass@db-pooler.example.invalid/db",
@@ -14,7 +16,7 @@ Object.assign(process.env, {
 
 const options = { input: "private script", prompt: "", voice: "cedar" };
 const form = new URLSearchParams(options);
-function request(body, headers = {}) {
+function request(body?: BodyInit, headers: Record<string, string> = {}) {
   return new Request("https://internal.invalid/", {
     method: "POST", body,
     headers: {
@@ -24,7 +26,7 @@ function request(body, headers = {}) {
   });
 }
 
-function decision(value) {
+function decision(value: string) {
   return Response.json({
     fields: [{ name: "decision", dataTypeID: 25 }, { name: "checked_at", dataTypeID: 1184 }],
     rows: [[value, "2026-12-20 23:59:59.5+00"]], command: "SELECT", rowCount: 1,
@@ -33,7 +35,7 @@ function decision(value) {
 
 test("a slow upload cannot start a reservation or paid generation", async t => {
   const sql = t.mock.method(globalThis, "fetch", async () => decision("allowed"));
-  const provider = t.mock.method(https, "request", () => { throw Error(); });
+  const provider = t.mock.method(https, "request", () => { throw new Error(); });
   let now = Date.now();
   t.mock.method(Date, "now", () => now);
   const pending = generate(request(form));
@@ -44,13 +46,17 @@ test("a slow upload cannot start a reservation or paid generation", async t => {
 });
 
 test("cross-origin, invalid or untrusted requests cannot reach storage", async t => {
-  const fetch = t.mock.method(globalThis, "fetch", async () => { throw Error(); });
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error(); });
+  const untrustedHeaders: Record<string, string>[] = [
+    { origin: "null" },
+    { origin: "https://elsewhere.invalid" },
+    { "sec-fetch-site": "cross-site" },
+  ];
   for (const post of [generate, share, download]) {
     const unknown = request(form);
     unknown.headers.delete("origin");
     assert.equal((await post(unknown)).status, 403);
-    for (const headers of [{ origin: "null" }, { origin: "https://elsewhere.invalid" },
-      { "sec-fetch-site": "cross-site" }]) {
+    for (const headers of untrustedHeaders) {
       assert.equal((await post(request(form, headers))).status, 403);
     }
   }
@@ -63,14 +69,15 @@ test("cross-origin, invalid or untrusted requests cannot reach storage", async t
 });
 
 test("quota denials, unknown results and database failures never open a paid socket", async t => {
-  const socket = t.mock.method(https, "request", () => { throw Error(); });
+  const socket = t.mock.method(https, "request", () => { throw new Error(); });
   const log = t.mock.method(console, "info", () => {});
-  const actions = [];
-  let result = "generation";
-  t.mock.method(globalThis, "fetch", async (_url, init) => {
+  const actions: (string | null)[][] = [];
+  let result: string | null = "generation";
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    assert.ok(typeof init.body === "string");
     const { params } = JSON.parse(init.body);
     actions.push(params.slice(1));
-    if (!result) throw Error("private failure");
+    if (!result) throw new Error("private failure");
     return decision(result);
   });
   const denied = await generate(request(form));
@@ -95,46 +102,45 @@ test("quota denials, unknown results and database failures never open a paid soc
 });
 
 test("only successful recordings are reused and exporting a hit still checks storage", async t => {
-  const { hostedRecording } = tsRequire("../src/hosted/recording.ts", import.meta.url);
   const provider = t.mock.fn(async () => new Uint8Array([1, 2]));
   const sql = t.mock.method(globalThis, "fetch", async () => decision("allowed"));
-  const log = t.mock.method(console, "info", () => {});
+  const log = t.mock.method(console, "info", (_message: string, _details: { outcome: string }) => {});
   const record = (download = false) => hostedRecording(request(), options, download, provider);
-  await assert.rejects(hostedRecording(request(), options, false, async () => { throw Error(); }));
+  await assert.rejects(hostedRecording(request(), options, false, async () => { throw new Error(); }));
   const result = await record();
   assert.deepEqual(result, new Uint8Array([1, 2]));
   assert.deepEqual(await record(), result);
   assert.equal(sql.mock.callCount(), 2);
   assert.equal(provider.mock.callCount(), 1);
   sql.mock.mockImplementation(async () => decision("download"));
-  assert.equal((await record(true)).status, 429);
+  const denied = await record(true);
+  assert.ok(denied instanceof Response);
+  assert.equal(denied.status, 429);
   assert.equal(provider.mock.callCount(), 1);
   assert.deepEqual(log.mock.calls.map(c => c.arguments[1].outcome),
     ["provider_error", "generated", "cached", "quota"]);
 });
 
 test("an interrupted preset read cannot fall back to a paid generation", async t => {
-  const { hostedRecording } = tsRequire("../src/hosted/recording.ts", import.meta.url);
-  const { DEFAULT_LIBRARY } = tsRequire("../src/lib/library.ts", import.meta.url);
   t.mock.method(fs, "readFile", async () => { throw new DOMException("Timed out", "AbortError"); });
   const sql = t.mock.method(globalThis, "fetch", async () => decision("allowed"));
-  const provider = t.mock.fn();
+  const provider = t.mock.fn(async () => assert.fail("unexpected provider"));
   const result = await hostedRecording(request(), { ...DEFAULT_LIBRARY, voice: "marin" }, false, provider);
+  assert.ok(result instanceof Response);
   assert.equal(result.status, 503);
   assert.equal(sql.mock.callCount(), 0);
   assert.equal(provider.mock.callCount(), 0);
 });
 
 test("bundled playback is free but both export paths reserve a download", async t => {
-  const { DEFAULT_LIBRARY } = tsRequire("../src/lib/library.ts", import.meta.url);
-  const { wavHeader } = tsRequire("../src/lib/generateAudio.ts", import.meta.url);
   const { input, prompt } = DEFAULT_LIBRARY;
   const body = new URLSearchParams({ input, prompt, voice: "marin" });
   const wav = Buffer.concat([wavHeader(2), Buffer.alloc(2)]);
   t.mock.method(fs, "readFile", async () => wav);
-  const socket = t.mock.method(https, "request", () => { throw Error("unexpected provider"); });
-  const actions = [];
-  t.mock.method(globalThis, "fetch", async (_url, init) => {
+  const socket = t.mock.method(https, "request", () => { throw new Error("unexpected provider"); });
+  const actions: (string | null)[][] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    assert.ok(typeof init.body === "string");
     actions.push(JSON.parse(init.body).params.slice(1));
     return decision(actions.length === 1 ? "allowed" : "download");
   });

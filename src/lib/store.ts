@@ -1,12 +1,12 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
-import { LibraryEntry } from "./types";
-import { loadShare } from "./share";
+import type { LibraryEntry } from "./types.ts";
+import { loadShare } from "./share.ts";
 import {
   DEFAULT_VOICE,
   getLibraryByPrompt,
   getRandomLibrarySet,
-} from "./library";
+} from "./library.ts";
 
 export interface AppState {
   voice: string;

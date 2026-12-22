@@ -3,29 +3,31 @@ import { EventEmitter } from "node:events";
 import { get } from "node:https";
 import { createServer } from "node:net";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
+import { generateAudio, realtimeAgent } from "../src/lib/generateAudio.ts";
+import { readingEvent } from "../src/lib/realtime.ts";
 
-const { generateAudio, realtimeAgent } = tsRequire("../src/lib/generateAudio.ts", import.meta.url);
-const { readingEvent } = tsRequire("../src/lib/realtime.ts", import.meta.url);
 const options = { input: "Hello?", prompt: "Slowly", voice: "marin" };
 
 test("Realtime tunnels HTTPS through the configured proxy and respects NO_PROXY", async (t) => {
   // Use the same loopback listener as the proxy and the destination. A tunnel
   // starts with CONNECT, while a direct connection starts with a TLS handshake.
-  const packets = [];
+  const packets: Buffer[] = [];
   const server = createServer((socket) => {
     socket.once("data", (packet) => {
-      packets.push(packet);
+      packets.push(Buffer.from(packet));
       socket.end();
     });
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  t.after(() => server.close());
-  const host = `127.0.0.1:${server.address().port}`;
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => { server.close(); });
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const host = `127.0.0.1:${address.port}`;
   const proxy = `http://${host}`;
-  const probe = (env) => new Promise((resolve) => {
+  const probe = (env: Record<string, string>) => new Promise<Error>((resolve) => {
     // The listener disconnects after the first packet in both cases.
-    get(`https://${host}/`, { agent: realtimeAgent(env) }).on("error", resolve);
+    const agent = realtimeAgent({ NODE_ENV: "test", ...env });
+    get(`https://${host}/`, { agent }).on("error", resolve);
   });
   await probe({ HTTPS_PROXY: proxy });
   await probe({ ALL_PROXY: proxy });
@@ -35,25 +37,26 @@ test("Realtime tunnels HTTPS through the configured proxy and respects NO_PROXY"
     assert.ok(packet.toString().startsWith(`CONNECT ${host} HTTP/`));
   }
   assert.equal(packets[2][0], 0x16);
-  assert.equal(realtimeAgent({}), undefined);
-  assert.throws(() => realtimeAgent({ HTTPS_PROXY: "socks://localhost" }), /Unsupported/);
+  assert.equal(realtimeAgent({ NODE_ENV: "test" }), undefined);
+  assert.throws(() => realtimeAgent({ NODE_ENV: "test", HTTPS_PROXY: "socks://localhost" }), /Unsupported/);
 });
 
 function reading() {
   const controller = new AbortController();
-  const socket = new EventEmitter();
-  const sent = [];
-  socket.send = (event) => sent.push(JSON.parse(event));
-  socket.terminate = () => socket.emit("close");
-  socket.close = () => socket.emit("close");
+  const sent: ReturnType<typeof readingEvent>[] = [];
+  const socket = new class extends EventEmitter {
+    send(event: string) { sent.push(JSON.parse(event)); }
+    terminate() { this.emit("close"); }
+    close() { this.emit("close"); }
+  }();
   const result = generateAudio(options, "mock", controller.signal, () => socket);
   socket.emit("open");
-  const message = (event) => socket.emit("message", JSON.stringify(event));
-  const delta = (bytes) => message({
+  const message = (event: object) => socket.emit("message", JSON.stringify(event));
+  const delta = (bytes: number[] | Buffer) => message({
     type: "response.output_audio.delta",
     delta: Buffer.from(bytes).toString("base64"),
   });
-  const done = (status) => message({ type: "response.done", response: { status } });
+  const done = (status: string) => message({ type: "response.done", response: { status } });
   return { controller, socket, result, sent, message, delta, done };
 }
 
@@ -68,7 +71,7 @@ test("one independent reading produces an ordered mono 24 kHz PCM WAV", async ()
   delta([3, 4]);
   message({ type: "response.output_audio.done" });
   done("completed");
-  const wav = await result;
+  const wav = Buffer.from(await result);
   assert.equal(wav.toString("ascii", 0, 4), "RIFF");
   assert.equal(wav.readUInt32LE(4), wav.length - 8);
   assert.equal(wav.toString("ascii", 8, 16), "WAVEfmt ");
@@ -80,7 +83,7 @@ test("one independent reading produces an ordered mono 24 kHz PCM WAV", async ()
 });
 
 test("no partial, empty, corrupt or oversized recordings escape", async () => {
-  for (const simulate of [
+  const failures: ((request: ReturnType<typeof reading>) => void)[] = [
     ({ done }) => done("completed"),
     ({ delta, done }) => { delta([1]); done("completed"); },
     ({ delta, message, done }) => {
@@ -93,7 +96,8 @@ test("no partial, empty, corrupt or oversized recordings escape", async () => {
     ({ socket }) => socket.emit("message", "{"),
     ({ socket }) => socket.emit("close"),
     ({ socket }) => socket.emit("error", new Error("private")),
-  ]) {
+  ];
+  for (const simulate of failures) {
     const request = reading();
     simulate(request);
     await assert.rejects(request.result, { status: 502, message: "Audio generation failed" });

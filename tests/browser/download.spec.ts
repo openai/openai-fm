@@ -37,7 +37,8 @@ for (const failure of [
       // Fail exactly once, then exercise the real browser API on retry.
       const failOnce = (target: object, key: string) => {
         const original = Reflect.get(target, key);
-        Reflect.set(target, key, function () {
+        // Must also be callable with new when replacing URLSearchParams.
+        Reflect.set(target, key, function fail() {
           Reflect.set(target, key, original);
           throw new Error(failure);
         });

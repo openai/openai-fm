@@ -3,11 +3,9 @@ import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
-
-const { preset, presetIds, recordingId, RecordingCache } = tsRequire("../src/hosted/cache.ts", import.meta.url);
-const { LIBRARY } = tsRequire("../src/lib/library.ts", import.meta.url);
-const { wavHeader } = tsRequire("../src/lib/generateAudio.ts", import.meta.url);
+import { preset, presetIds, recordingId, RecordingCache } from "../src/hosted/cache.ts";
+import { LIBRARY } from "../src/lib/library.ts";
+import { wavHeader } from "../src/lib/generateAudio.ts";
 
 test("only the full preset with Marin can read a valid packaged WAV", async t => {
   const folder = await mkdtemp(join(tmpdir(), "fm-test-"));
@@ -22,7 +20,7 @@ test("only the full preset with Marin can read a valid packaged WAV", async t =>
   }
   assert.equal(await preset("../arbitrary"), null);
   assert.equal(await preset(id), null);
-  const file = join(folder, "hosted-presets", id + ".wav");
+  const file = join(folder, "hosted-presets", `${id}.wav`);
   await writeFile(file, "invalid");
   assert.equal(await preset(id), null);
   const wav = Buffer.concat([wavHeader(2), Buffer.alloc(2)]);
@@ -47,7 +45,7 @@ test("dynamic reuse is client-specific, time-limited and bounded by bytes and en
   assert.equal(cache.get("a", "3"), null);
   cache.put("a", "5", new Uint8Array(5));
   assert.equal(cache.get("a", "5"), null);
-  assert.equal(cache.get("a", "4").length, 4);
+  assert.equal(cache.get("a", "4")?.length, 4);
   now = 100;
   assert.equal(cache.get("a", "4"), null);
 });

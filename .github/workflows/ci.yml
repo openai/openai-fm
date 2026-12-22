@@ -27,6 +27,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Keep source and tests in TypeScript
+        run: |
+          javascript=$(git ls-files -- '*.js' '*.jsx' '*.cjs' '*.mjs')
+          if [[ -n "$javascript" ]]; then
+            echo "Convert these files to TypeScript so type checking and test discovery cover them."
+            echo "$javascript"
+            exit 1
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

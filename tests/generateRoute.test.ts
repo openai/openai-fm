@@ -3,15 +3,14 @@ import { EventEmitter } from "node:events";
 import https from "node:https";
 import { Readable } from "node:stream";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
+import { POST } from "../src/app/api/generate/route.ts";
 
 // These cases must never send a request, even with a real local environment.
 for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "OPENAI_API_KEY", "POSTGRES_URL"]) {
   delete process.env[key];
 }
-const { POST } = tsRequire("../src/app/api/generate/route.ts", import.meta.url);
 const options = { input: "Hello", prompt: "", voice: "cedar" };
-function post(body, headers) {
+function post(body: BodyInit, headers?: HeadersInit) {
   return POST(
     new Request("http://localhost/api/generate", {
       method: "POST",
@@ -31,14 +30,15 @@ test("only accept same-origin, bounded URL-encoded generation parameters", async
     ).status,
     403
   );
-  for (const invalid of [
+  const invalidFields: Record<string, string>[] = [
     { input: " " },
     { input: "x".repeat(1001) },
     { prompt: "y".repeat(1001) },
     { voice: "nova" },
     { voice: "unknown" },
     { extra: "z".repeat(24_000) },
-  ]) {
+  ];
+  for (const invalid of invalidFields) {
     const res = await post(new URLSearchParams({ ...options, ...invalid }));
     assert.equal(res.status, 400);
   }
@@ -55,12 +55,14 @@ test("valid requests reach the missing-key check without contacting OpenAI", asy
 
 test("only explicit key and model errors get guidance on a rejected handshake", async (t) => {
   // Let ws handle the upgrade request but replace the network transport.
-  let response;
+  let response: Readable & { statusCode: number; headers: object };
   t.mock.method(https, "request", () => {
-    const request = new EventEmitter();
-    request.end = () => queueMicrotask(() => request.emit("response", response));
-    request.setHeader = request.abort = request.destroy = () => {};
-    return request;
+    return new class extends EventEmitter {
+      end() { queueMicrotask(() => this.emit("response", response)); }
+      setHeader() {}
+      abort() {}
+      destroy() {}
+    }();
   });
   process.env.OPENAI_API_KEY = "mock";
   t.after(() => { delete process.env.OPENAI_API_KEY; });
@@ -81,10 +83,11 @@ test("only explicit key and model errors get guidance on a rejected handshake", 
     [403, " ".repeat(32_000) + denial, 403],
     [429, denial, 429],
     [500, denial, 502],
-  ]) {
-    response = Readable.from([Buffer.from(body.slice(0, 8)), Buffer.from(body.slice(8))]);
-    response.statusCode = statusCode;
-    response.headers = {};
+  ] as const) {
+    response = Object.assign(
+      Readable.from([Buffer.from(body.slice(0, 8)), Buffer.from(body.slice(8))]),
+      { statusCode, headers: {} }
+    );
     const res = await post(new URLSearchParams(options));
     assert.equal(res.status, status);
     assert.equal(res.headers.get("X-Generation-Error"), code);

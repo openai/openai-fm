@@ -1,7 +1,7 @@
-import type { SpeechOptions } from "@/lib/realtime";
-import { generateAudio } from "@/lib/generateAudio";
-import { preset, recordingId, RecordingCache } from "./cache";
-import { hostedPolicy, report, reserve, unavailable } from "./policy";
+import type { SpeechOptions } from "../lib/realtime.ts";
+import { generateAudio } from "../lib/generateAudio.ts";
+import { preset, recordingId, RecordingCache } from "./cache.ts";
+import { hostedPolicy, report, reserve, unavailable } from "./policy.ts";
 
 const cache = new RecordingCache();
 
@@ -19,7 +19,7 @@ export async function hostedRecording(
   }
 
   const id = recordingId(options);
-  let bundled;
+  let bundled: Awaited<ReturnType<typeof preset>>;
   try {
     bundled = await preset(id, request.signal);
   } catch {

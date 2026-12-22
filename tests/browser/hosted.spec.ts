@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { stripTypeScriptTypes } from "node:module";
 import { expect, test } from "@playwright/test";
 
 test("hosted default and download denial on a narrow screen", async ({ page }, info) => {
@@ -26,7 +28,7 @@ test("saved voices win over the hosted default for both link formats", async ({ 
     await pending.promise;
     await route.fulfill({ json: { input: "Hi", prompt: "", voice: "nova" } });
   });
-  await page.goto("/?saved#" + crypto.randomUUID());
+  await page.goto(`/?saved#${crypto.randomUUID()}`);
   await expect(page.getByRole("button", { name: "Marin" })).toHaveAttribute("data-selected", "");
   pending.resolve();
   await expect(page.getByText(/shared voice nova is unavailable/i)).toBeVisible();
@@ -40,7 +42,8 @@ test.describe("legacy worker", () => {
     const retirement = await request.get(path);
     expect(retirement.ok()).toBe(true);
     // An isolated origin lets Chrome update the same worker URL across releases.
-    let script = "self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))";
+    const fixture = new URL("./fixtures/active-worker.ts", import.meta.url);
+    let script = stripTypeScriptTypes(await readFile(fixture, "utf8"));
     const server = createServer((req, res) => {
       res.setHeader("cache-control", "no-store");
       if (req.url === path) {

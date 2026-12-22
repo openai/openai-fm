@@ -1,4 +1,4 @@
-import React, { ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Docs, Download } from "./Icons";
 import { Button } from "./Button";
 import s from "./Footer.module.css";

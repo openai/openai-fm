@@ -1,5 +1,5 @@
-import { hostedEnabled, hostedPolicy, report, reserve, unavailable } from "@/hosted/policy";
-import { sameOrigin } from "@/hosted/request";
+import { hostedEnabled, hostedPolicy, report, reserve, unavailable } from "../../../hosted/policy.ts";
+import { sameOrigin } from "../../../hosted/request.ts";
 
 // Authorize a UI export when Play already requested the recording.
 export async function POST(request: Request) {

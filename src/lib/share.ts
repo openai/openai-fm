@@ -1,5 +1,5 @@
-import { parseSavedSpeechOptions } from "./speechOptions";
-import type { LibraryEntry } from "./types";
+import { parseSavedSpeechOptions } from "./speechOptions.ts";
+import type { LibraryEntry } from "./types.ts";
 
 type Share = Pick<LibraryEntry, "input" | "prompt" | "voice">;
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;

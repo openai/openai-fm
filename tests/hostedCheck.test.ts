@@ -6,19 +6,17 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { require as tsRequire } from "tsx/cjs/api";
-
-const { GET } = tsRequire("../src/app/api/hosted-check/route.ts", import.meta.url);
-const { recordingId } = tsRequire("../src/hosted/cache.ts", import.meta.url);
-const { DEFAULT_LIBRARY } = tsRequire("../src/lib/library.ts", import.meta.url);
-const { wavHeader } = tsRequire("../src/lib/generateAudio.ts", import.meta.url);
+import { GET } from "../src/app/api/hosted-check/route.ts";
+import { presetIds, recordingId } from "../src/hosted/cache.ts";
+import { DEFAULT_LIBRARY } from "../src/lib/library.ts";
+import { wavHeader } from "../src/lib/generateAudio.ts";
 
 test("a missing probe asset never reaches generation or storage", async t => {
   const folder = await mkdtemp(join(tmpdir(), "fm-check-"));
   t.after(() => rm(folder, { recursive: true, force: true }));
   t.mock.method(process, "cwd", () => folder);
-  const fetch = t.mock.method(globalThis, "fetch", () => { throw Error(); });
-  const socket = t.mock.method(https, "request", () => { throw Error(); });
+  const fetch = t.mock.method(globalThis, "fetch", () => { throw new Error(); });
+  const socket = t.mock.method(https, "request", () => { throw new Error(); });
   const request = new Request("https://demo.invalid/api/hosted-check", {
     headers: { "x-vercel-forwarded-for": "192.0.2.2" },
   });
@@ -38,7 +36,7 @@ test("a missing probe asset never reaches generation or storage", async t => {
   const id = recordingId({ ...DEFAULT_LIBRARY, voice: "marin" });
   const wav = Buffer.concat([wavHeader(2), Buffer.alloc(2)]);
   await mkdir(join(folder, "hosted-presets"));
-  await writeFile(join(folder, "hosted-presets", id + ".wav"), wav);
+  await writeFile(join(folder, "hosted-presets", `${id}.wav`), wav);
   const hit = await GET(request);
   assert.equal(hit.headers.get("cache-control"), "no-store");
   assert.deepEqual(await hit.json(), { revision, id, sha256: createHash("sha256").update(wav).digest("hex") });
@@ -46,10 +44,17 @@ test("a missing probe asset never reaches generation or storage", async t => {
   assert.equal(socket.mock.callCount(), 0);
 });
 
+test("Node can list every expected preset directly from the TypeScript checker", () => {
+  const result = spawnSync(process.execPath, ["scripts/verify-hosted.ts", "--list"], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const files = result.stdout.trim().split("\n").map(line => line.split(" ").at(-1));
+  assert.deepEqual(files, Array.from(presetIds, id => `${id}.wav`));
+});
+
 test("deployment arguments cannot accidentally select a local check", () => {
   const revision = "a".repeat(40);
   for (const args of [[], ["", revision], ["--list", revision], ["https://demo.invalid", ""]]) {
-    const result = spawnSync(process.execPath, ["scripts/verify-hosted.mjs", ...args], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, ["scripts/verify-hosted.ts", ...args], { encoding: "utf8" });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Expected --list/);
   }

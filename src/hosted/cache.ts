@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import fs from "node:fs/promises";
 import { join } from "node:path";
-import { wavHeader } from "@/lib/generateAudio";
-import { LIBRARY } from "@/lib/library";
-import { readingEvent, REALTIME_URL, type SpeechOptions } from "@/lib/realtime";
+import { wavHeader } from "../lib/generateAudio.ts";
+import { LIBRARY } from "../lib/library.ts";
+import { readingEvent, REALTIME_URL, type SpeechOptions } from "../lib/realtime.ts";
 
 type Audio = Uint8Array<ArrayBuffer>;
 
@@ -26,7 +26,7 @@ export async function preset(id: string, signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(1000);
   const deadline = signal ? AbortSignal.any([timeout, signal]) : timeout;
   try {
-    const bytes = await readFile(join(process.cwd(), "hosted-presets", id + ".wav"), {
+    const bytes = await fs.readFile(join(process.cwd(), "hosted-presets", `${id}.wav`), {
       signal: deadline,
     });
     deadline.throwIfAborted();
@@ -48,11 +48,15 @@ export class RecordingCache {
   private entries = new Map<string, { wav: Audio; expires: number; timer: NodeJS.Timeout }>();
   private bytes = 0;
 
-  constructor(
-    private readonly maxBytes = 32 * 1024 * 1024,
-    private readonly maxEntries = 64,
-    private readonly ttlMs = 15 * 60_000,
-  ) {}
+  private readonly maxBytes: number;
+  private readonly maxEntries: number;
+  private readonly ttlMs: number;
+
+  constructor(maxBytes = 32 * 1024 * 1024, maxEntries = 64, ttlMs = 15 * 60_000) {
+    this.maxBytes = maxBytes;
+    this.maxEntries = maxEntries;
+    this.ttlMs = ttlMs;
+  }
 
   private remove(key: string) {
     const entry = this.entries.get(key);

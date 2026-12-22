@@ -1,15 +1,20 @@
-import type { IncomingMessage } from "node:http";
+import type { ClientRequest, IncomingMessage } from "node:http";
 import { Agent } from "node:https";
 import WebSocket from "ws";
-import { readingEvent, REALTIME_URL, type SpeechOptions } from "./realtime";
+import { readingEvent, REALTIME_URL, type SpeechOptions } from "./realtime.ts";
 
 // Keep a complete WAV below common serverless response limits.
 const MAX_PCM_BYTES = 4_000_000;
 const TIMEOUT_MS = 60_000;
 
 export class GenerationError extends Error {
-  constructor(public status = 502, public code?: "model_not_found") {
+  readonly status: number;
+  readonly code?: "model_not_found";
+
+  constructor(status = 502, code?: "model_not_found") {
     super("Audio generation failed");
+    this.status = status;
+    this.code = code;
   }
 }
 
@@ -93,11 +98,20 @@ export function wavHeader(size: number) {
   return header;
 }
 
+interface RealtimeSocket {
+  send(event: string): void;
+  close(): void;
+  terminate(): void;
+  on(event: "open" | "error" | "close", listener: () => void): void;
+  on(event: "message", listener: (data: WebSocket.RawData) => void): void;
+  on(event: "unexpected-response", listener: (request: ClientRequest, response: IncomingMessage) => void): void;
+}
+
 export async function generateAudio(
   options: SpeechOptions,
   apiKey: string,
   signal: AbortSignal,
-  openSocket = connect
+  openSocket: (key: string) => RealtimeSocket = connect
 ) {
   signal.throwIfAborted();
   const socket = openSocket(apiKey);
