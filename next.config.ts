@@ -17,6 +17,8 @@ const CSP = [
   .join(" ");
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: __dirname,
+  output: process.env.FM_STANDALONE === "1" ? "standalone" : undefined,
   turbopack: {
     rules: {
       "*.svg": {
