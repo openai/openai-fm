@@ -13,6 +13,25 @@ const context = { exports: {} };
 vm.runInNewContext(compiled.outputText, context);
 const { getCodeSnippet } = context.exports;
 
+for (const [language, pattern] of [
+  ["py", /^\s*voice=(.+),$/m],
+  ["js", /^\s*voice: (.+),$/m],
+]) {
+  test(`${language} snippet keeps the voice in a single string literal`, () => {
+    for (const voice of [
+      'alloy" + injected() + "',
+      "alloy' + injected() + '",
+      "a\\b\nc",
+      "alloy",
+    ]) {
+      const snippet = getCodeSnippet(language, { input: "Hello", prompt: "", voice });
+      const match = snippet.match(pattern);
+      assert.ok(match, "expected a single-line voice argument");
+      assert.equal(JSON.parse(match[1]), voice);
+    }
+  });
+}
+
 test("curl snippet preserves apostrophes and literal shell syntax", () => {
   const input = "It's a test: $(printf injected) 'quoted'";
   const prompt = "Don't change the speaker's words.\nUse a calm voice.";
