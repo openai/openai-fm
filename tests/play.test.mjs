@@ -4,21 +4,25 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
-const source = new URL("../src/components/PlayButton.tsx", import.meta.url);
+const source = new URL("../src/hooks/useRecording.ts", import.meta.url);
 const { outputText } = ts.transpileModule(readFileSync(source, "utf8"), {
   compilerOptions: {
     module: ts.ModuleKind.CommonJS,
     target: ts.ScriptTarget.ES2022,
-    jsx: ts.JsxEmit.React,
   },
 });
+
+function ok() {
+  return new Response("audio", { headers: { "Content-Type": "audio/wav" } });
+}
 
 // Keep hook values between clicks and control the order of media events.
 function player() {
   const state = { input: "あ".repeat(999), prompt: "い".repeat(999), voice: "coral" };
   const appStore = {
     getState: () => state,
-    setState: (update) => Object.assign(state, update),
+    useState: (selector) => selector(state),
+    subscribe: (fn) => { page.changed = fn; return () => { page.changed = null; }; },
   };
   const hooks = [];
   let index;
@@ -28,45 +32,36 @@ function player() {
       const ref = react.useRef(value);
       return [ref.current, (next) => (ref.current = next)];
     },
-    default: { createElement: (_, props, ...children) => ({ props, children }) },
+    useCallback: (callback) => callback,
+    useEffect: (callback) => { page.cleanup ??= callback(); },
   };
-  const intervals = new Set();
   const page = {
     exports: {},
-    require: (name) => (name === "react" ? react : { appStore }),
-    navigator: { userAgent: "Safari", serviceWorker: { controller: {} } },
-    URL, crypto, state, intervals,
-    window: {
-      location: { origin: "https://example.org" },
-      setInterval: (fn) => { intervals.add(fn); return fn; },
+    downloads: 0,
+    require: (name) => name === "react" ? react : {
+      appStore,
+      downloadAudio: () => { page.downloads++; },
     },
-    clearInterval: (fn) => intervals.delete(fn),
-    alerts: 0,
-    alert: () => page.alerts++,
+    navigator: { serviceWorker: { controller: {} } },
+    URL, URLSearchParams, AbortController, DOMException, state,
+    fetch: ok,
     Audio: class {
       constructor() { page.audio = this; }
-      set src(url) {
-        this.url = url;
-        if (this.autoplay) this.play().catch(() => {});
-      }
-      get src() { return this.url; }
       async play() { this.onplay(); }
       pause() {}
     },
   };
-  const render = () => {
+  runInNewContext(outputText, page);
+  page.render = () => {
     index = 0;
-    return page.exports.default();
+    return page.exports.useRecording();
   };
-  page.click = () => render().props.onClick();
-  page.label = () => render().children.at(-1).children[0];
-  page.load = () => runInNewContext(outputText, page);
+  page.click = () => page.render().play();
   return page;
 }
 
 test("an error before onplay does not block the next click", async () => {
   const p = player();
-  p.load();
   const normalPlay = p.Audio.prototype.play;
   p.Audio.prototype.play = async function () {
     this.onerror();
@@ -74,78 +69,105 @@ test("an error before onplay does not block the next click", async () => {
   };
   await p.click();
   const first = p.audio;
+  assert.ok(p.render().error);
   p.Audio.prototype.play = normalPlay;
   await p.click();
   assert.notEqual(p.audio, first);
-  assert.equal(p.label(), "Stop");
-  assert.equal(p.alerts, 1);
+  assert.equal(p.render().playback, "playing");
+  assert.equal(p.render().error, "");
+  p.cleanup();
 });
 
-test("a media error releases Play, even when pause arrives first", async () => {
+test("a media error releases Play even when pause arrives first", async () => {
   const p = player();
-  p.load();
   await p.click();
   const old = p.audio;
   old.error = {};
   old.onpause();
   old.onerror();
-  assert.equal(p.label(), "Play");
-  assert.equal(p.state.latestAudioUrl, null);
-  assert.equal(p.intervals.size, 0);
+  assert.equal(p.render().playback, "idle");
+  assert.ok(p.render().error);
+  await assert.rejects(fetch(old.src));
   await p.click();
   old.onerror();
   old.onplay();
   old.onended();
-  assert.equal(p.label(), "Stop");
-  assert.equal(p.state.latestAudioUrl, p.audio.src);
-  assert.equal(p.intervals.size, 1);
-  assert.equal(p.alerts, 1);
+  assert.equal(p.render().playback, "playing");
+  assert.equal(p.render().error, "");
+  p.cleanup();
 });
 
 test("rejected play can be retried without a media error event", async () => {
   const p = player();
-  p.load();
   const play = p.Audio.prototype.play;
   p.Audio.prototype.play = () => Promise.reject(new Error("blocked"));
   await p.click();
-  assert.equal(p.label(), "Play");
-  assert.equal(p.state.latestAudioUrl, null);
+  assert.equal(p.render().playback, "idle");
+  assert.ok(p.render().error);
   p.Audio.prototype.play = play;
   await p.click();
-  assert.equal(p.label(), "Stop");
+  assert.equal(p.render().playback, "playing");
+  p.cleanup();
+});
+
+test("retrying blocked playback plays synchronously without a second POST", async (t) => {
+  const p = player();
+  p.fetch = t.mock.fn(ok);
+  const play = p.Audio.prototype.play;
+  p.Audio.prototype.play = () => Promise.reject(new DOMException("Blocked", "NotAllowedError"));
+  await p.click();
+  assert.equal(p.render().playback, "idle");
+  assert.match(p.render().error, /Play again/);
+  await assert.rejects(fetch(p.audio.src));
+
+  const retry = t.mock.fn(play);
+  p.Audio.prototype.play = retry;
+  const result = p.click();
+  // Even awaiting an already resolved promise would delay play past this point.
+  assert.equal(retry.mock.callCount(), 1);
+  await result;
+  assert.equal(p.fetch.mock.callCount(), 1);
+  assert.equal(p.render().playback, "playing");
+  assert.equal(p.render().error, "");
+  p.cleanup();
 });
 
 test("a suspended analyser leaves native audio connected", async () => {
   const p = player();
-  p.navigator.userAgent = "Chrome";
-  p.AudioContext = class { state = "suspended"; };
-  p.load();
+  p.AudioContext = class { state = "suspended"; close() {} };
   await p.click();
-  assert.equal(p.label(), "Stop");
+  assert.equal(p.render().playback, "playing");
+  assert.equal(p.render().analyser, null);
+  await p.click();
+  p.cleanup();
 });
 
-test("before worker activation, long scripts use one POST and release the blob on Stop", async () => {
-  const p = player();
-  p.navigator.serviceWorker.controller = null;
-  let calls = 0;
-  p.fetch = async (url, options) => {
-    calls++;
-    assert.equal(url, "/api/generate");
-    assert.equal(options.method, "POST");
-    for (const key of ["input", "prompt", "voice"]) {
-      assert.equal(options.body.get(key), p.state[key]);
-    }
-    return new Response("audio", { headers: { "Content-Type": "audio/wav" } });
-  };
-  p.load();
-  await p.click();
-  assert.equal(p.label(), "Stop");
-  assert.equal(calls, 1);
-  const src = p.audio.src;
-  assert.match(src, /^blob:/);
-  await p.click();
-  await assert.rejects(fetch(src));
-});
+for (const controller of [null, {}]) {
+  test(`long scripts use one POST and release the blob on Stop (worker ${!!controller})`, async () => {
+    const p = player();
+    p.navigator.serviceWorker.controller = controller;
+    let calls = 0;
+    p.fetch = async (url, options) => {
+      calls++;
+      assert.equal(url, "/api/generate");
+      assert.equal(options.method, "POST");
+      for (const key of ["input", "prompt", "voice"]) {
+        assert.equal(options.body.get(key), p.state[key]);
+      }
+      return ok();
+    };
+    await p.click();
+    assert.equal(p.render().playback, "playing");
+    assert.equal(calls, 1);
+    const src = p.audio.src;
+    assert.match(src, /^blob:/);
+    await p.click();
+    await assert.rejects(fetch(src));
+    await p.click();
+    assert.equal(calls, 1);
+    p.cleanup();
+  });
+}
 
 for (const [name, response] of Object.entries({
   "API failure": () => new Response(null, { status: 429 }),
@@ -157,12 +179,72 @@ for (const [name, response] of Object.entries({
     const p = player();
     p.navigator.serviceWorker.controller = null;
     p.fetch = response;
-    p.load();
     await p.click();
-    assert.equal(p.alerts, 1);
-    assert.equal(p.label(), "Play");
-    p.navigator.serviceWorker.controller = {};
+    assert.ok(p.render().error);
+    assert.equal(p.render().playback, "idle");
+    p.fetch = ok;
     await p.click();
-    assert.equal(p.label(), "Stop");
+    assert.equal(p.render().playback, "playing");
+    p.cleanup();
   });
 }
+
+test("a late response cannot take over playback after an edit", async () => {
+  const p = player();
+  let release;
+  let signal;
+  p.fetch = (_, options) => {
+    signal = options.signal;
+    return new Promise((resolve) => { release = resolve; });
+  };
+  const first = p.click();
+  const oldAudio = p.audio;
+  p.changed({ ...p.state, input: "new" }, p.state);
+  assert.equal(signal.aborted, true);
+  p.fetch = ok;
+  await p.click();
+  release(ok());
+  await first;
+  assert.equal(oldAudio.src, undefined);
+  assert.equal(p.render().playback, "playing");
+  p.cleanup();
+});
+
+for (const first of ["play", "download"]) {
+  for (const cancel of ["play", "download"]) {
+    test(`start ${first} first, then cancel only ${cancel} during generation`, async (t) => {
+      const page = player();
+      const { promise, resolve } = Promise.withResolvers();
+      page.fetch = t.mock.fn(() => promise);
+      const other = first === "play" ? "download" : "play";
+      const pending = [page.render()[first](), page.render()[other]()];
+      await page.render()[cancel]();
+      assert.equal(page.fetch.mock.calls[0].arguments[1].signal.aborted, false);
+      resolve(ok());
+      await Promise.all(pending);
+      assert.equal(page.fetch.mock.callCount(), 1);
+      assert.equal(page.downloads, cancel === "play" ? 1 : 0);
+      assert.equal(page.render().playback, cancel === "play" ? "idle" : "playing");
+      assert.equal(page.render().downloading, false);
+      assert.equal(page.render().error, "");
+      page.cleanup();
+    });
+  }
+}
+
+test("cancelling both actions aborts generation when the last one cancels", async () => {
+  const page = player();
+  const { promise, resolve } = Promise.withResolvers();
+  let signal;
+  page.fetch = (_, options) => { signal = options.signal; return promise; };
+  const pending = [page.click(), page.render().download()];
+  await page.render().download();
+  assert.equal(signal.aborted, false);
+  await page.click();
+  assert.equal(signal.aborted, true);
+  resolve(ok());
+  await Promise.all(pending);
+  assert.equal(page.downloads, 0);
+  assert.equal(page.render().playback, "idle");
+  page.cleanup();
+});

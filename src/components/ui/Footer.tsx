@@ -1,10 +1,10 @@
 import React, { ReactNode } from "react";
-import { Docs } from "./Icons";
+import { Docs, Download } from "./Icons";
 import { Button } from "./Button";
 import s from "./Footer.module.css";
 import { CodeCopyButton } from "../CodeCopyButton";
 import PlayButton from "../PlayButton";
-import DownloadButton from "../DownloadButton";
+import { useRecording } from "@/hooks/useRecording";
 import { ShareButton } from "../ShareButton";
 
 export const FooterWrapper = ({ children }: { children: ReactNode }) => {
@@ -23,17 +23,34 @@ interface FooterProps {
 }
 
 export const Footer = ({ devMode, shortLinksEnabled }: FooterProps) => {
+  const recording = useRecording();
+  const downloadLabel = recording.downloading ? "Cancel" : "Download";
   return (
     <FooterWrapper>
+      {recording.error && (
+        <div role="alert" className="mb-2 text-sm text-center">
+          {recording.error}
+        </div>
+      )}
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-        {devMode ? <DocsLink /> : <DownloadButton />}
+        {devMode ? <DocsLink /> : (
+          <Button
+            color="tertiary"
+            onClick={recording.download}
+            aria-label={recording.downloading ? "Cancel download" : "Download"}
+            disabled={recording.empty}
+          >
+            <Download />
+            <span className="uppercase hidden md:inline pr-3">{downloadLabel}</span>
+          </Button>
+        )}
         {devMode ? (
           <CodeCopyButton />
         ) : (
           <ShareButton shortLinksEnabled={shortLinksEnabled} />
         )}
         <div className="flex col-span-1 sm:col-span-2">
-          <PlayButton />
+          <PlayButton recording={recording} />
         </div>
       </div>
     </FooterWrapper>
@@ -44,6 +61,7 @@ const DocsLink = () => {
   return (
     <Button
       color="tertiary"
+      aria-label="Docs"
       href="https://platform.openai.com/docs/guides/text-to-speech"
     >
       <Docs />

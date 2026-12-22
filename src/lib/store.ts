@@ -16,7 +16,6 @@ export interface AppState {
   codeView: string;
   selectedEntry: LibraryEntry | null;
   librarySet: LibraryEntry[];
-  latestAudioUrl: string | null;
 }
 
 const INITIAL_STATE: AppState = {
@@ -27,7 +26,6 @@ const INITIAL_STATE: AppState = {
   codeView: "py",
   selectedEntry: null,
   librarySet: [],
-  latestAudioUrl: null,
 };
 
 class AppStore {
