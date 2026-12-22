@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { POST } from "../src/app/api/generate/route.ts";
 
 // These cases must never send a request, even with a real local environment.
-delete process.env.OPENAI_API_KEY;
+for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "OPENAI_API_KEY", "POSTGRES_URL"]) {
+  delete process.env[key];
+}
 const options = { input: "Hello", prompt: "", voice: "cedar" };
 function post(body: BodyInit, headers?: HeadersInit) {
   return POST(

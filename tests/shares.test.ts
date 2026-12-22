@@ -4,7 +4,9 @@ import { parseSavedSpeechOptions, parseSpeechOptions } from "../src/lib/speechOp
 import { GET, POST } from "../src/app/api/share/route.ts";
 
 // Never use a developer’s database in the no-storage tests.
-delete process.env.POSTGRES_URL;
+for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "OPENAI_API_KEY", "POSTGRES_URL"]) {
+  delete process.env[key];
+}
 
 const url = "http://localhost/api/share";
 const options = { input: "Let's go!", prompt: "", voice: "coral" };

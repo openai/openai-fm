@@ -3,6 +3,7 @@ set -euo pipefail
 
 # Only runtime processes should have credentials. Build from a clean checkout.
 export OPENAI_API_KEY="" POSTGRES_URL="" NEXT_TELEMETRY_DISABLED=1
+export FM_HOSTED="" FM_HOSTED_KEY="" FM_DAILY_LIMIT="" FM_WEEKLY_LIMIT=""
 FM_STANDALONE=1 npm run build
 
 # Next's server trace omits browser assets. Include them in the archive.
