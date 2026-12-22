@@ -22,10 +22,13 @@ function client(fetch) {
 
 test("without storage, Share creates a local fragment without sending the script", async (t) => {
   const fetch = t.mock.fn();
-  const { createShareHash, loadShare } = client(fetch);
+  const { createShareHash } = client(fetch);
   const hash = await createShareHash({ ...params, latestAudioUrl: "private" }, false);
   assert.equal(hash, new URLSearchParams(params).toString());
-  assert.deepEqual({ ...(await loadShare(hash)) }, params);
+  const link = new URL("https://example.org/");
+  link.hash = hash;
+  const recipient = client(fetch);
+  assert.deepEqual({ ...(await recipient.loadShare(link.hash.slice(1))) }, params);
   assert.equal(fetch.mock.callCount(), 0);
 });
 

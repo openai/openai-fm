@@ -210,6 +210,55 @@ test("a late response cannot take over playback after an edit", async () => {
   p.cleanup();
 });
 
+test("Play and Download finish from one POST and an edit replaces the recording", async (t) => {
+  const p = player();
+  t.after(() => p.cleanup());
+  const { promise, resolve } = Promise.withResolvers();
+  p.fetch = t.mock.fn(() => promise);
+  const pending = [p.click(), p.render().download()];
+  assert.equal(p.render().downloading, true);
+  resolve(ok());
+  await Promise.all(pending);
+  assert.equal(p.fetch.mock.callCount(), 1);
+  assert.equal(p.fetch.mock.calls[0].arguments[1].method, "POST");
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().playback, "playing");
+  assert.equal(p.render().downloading, false);
+  await p.click();
+
+  const previous = { ...p.state };
+  p.state.input = "Updated";
+  p.changed(p.state, previous);
+  p.fetch.mock.mockImplementation(ok);
+  await p.render().download();
+  await p.click();
+  assert.equal(p.fetch.mock.callCount(), 2);
+  assert.equal(p.fetch.mock.calls[1].arguments[1].body.get("input"), "Updated");
+  assert.equal(p.downloads, 2);
+  assert.equal(p.render().playback, "playing");
+});
+
+test("Play can recover from cancellation followed by a rate limit", async (t) => {
+  const p = player();
+  t.after(() => p.cleanup());
+  const { promise, resolve } = Promise.withResolvers();
+  p.fetch = t.mock.fn(ok);
+  p.fetch.mock.mockImplementationOnce(() => promise);
+  p.fetch.mock.mockImplementationOnce(() => new Response(null, { status: 429 }), 1);
+  const pending = p.click();
+  await p.click();
+  assert.equal(p.fetch.mock.calls[0].arguments[1].signal.aborted, true);
+  await p.click();
+  resolve(ok());
+  await pending;
+  assert.equal(p.render().playback, "idle");
+  assert.match(p.render().error, /Too many requests/);
+  await p.click();
+  assert.equal(p.render().playback, "playing");
+  assert.equal(p.render().error, "");
+  assert.equal(p.fetch.mock.callCount(), 3);
+});
+
 for (const first of ["play", "download"]) {
   for (const cancel of ["play", "download"]) {
     test(`start ${first} first, then cancel only ${cancel} during generation`, async (t) => {
