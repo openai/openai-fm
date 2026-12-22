@@ -82,6 +82,8 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npx playwright install --only-shell chromium
+npm run test:e2e
 ```
 
 JetBrains Mono is served locally through Fontsource under the [SIL Open Font License](public/licenses/jetbrains-mono.txt). To check the production build locally, run `npm start -- --hostname 127.0.0.1`.

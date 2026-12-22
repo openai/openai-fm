@@ -24,7 +24,7 @@ function connect(apiKey: string) {
   });
 }
 
-function wavHeader(size: number) {
+export function wavHeader(size: number) {
   const header = Buffer.alloc(44);
   header.write("RIFF");
   header.writeUInt32LE(36 + size, 4);

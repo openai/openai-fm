@@ -1,0 +1,165 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import { wavHeader } from "../../src/lib/generateAudio";
+
+const silence = Buffer.alloc(3 * 24000 * 2);
+const body = Buffer.concat([wavHeader(silence.length), silence]);
+const audio = { contentType: "audio/wav", body };
+
+test("production server runs without API or database credentials", async ({
+  request,
+  page,
+}) => {
+  expect((await request.get("/api/generate")).status()).toBe(405);
+  const share = await request.get(`/api/share?hash=${crypto.randomUUID()}`);
+  expect(share.status()).toBe(404);
+  expect((await request.get("/pressed.wav")).ok()).toBe(true);
+  await page.goto("/");
+  await expect(page.getByLabel("Script")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(page.locator("footer").getByRole("alert")).toContainText(
+    "API key"
+  );
+});
+
+test("Play and pending Download share a single POST and edits invalidate it", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/generate*", async (route) => {
+    const req = route.request();
+    expect(req.method()).toBe("POST");
+    expect(new URL(req.url()).search).toBe("");
+    requests.push(req.postData() ?? "");
+    await pending;
+    await route.fulfill(audio);
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Marin" }).click();
+  await page.getByLabel("Script").fill("Hello?");
+  await page.getByLabel("Vibe", { exact: true }).fill("With surprise");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Play").click();
+  await expect(button("Cancel")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await button("Download").click();
+  await expect(button("Cancel download")).toBeVisible();
+  release();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("openai-fm-marin-audio.wav");
+  expect((await readFile(await file.path())).equals(body)).toBe(true);
+  await button("Stop").click();
+  expect(requests).toHaveLength(1);
+  expect(Object.fromEntries(new URLSearchParams(requests[0]))).toEqual({
+    input: "Hello?",
+    prompt: "With surprise",
+    voice: "marin",
+  });
+
+  await page.getByLabel("Script").fill("Updated");
+  const second = page.waitForEvent("download");
+  await button("Download").click();
+  await second;
+  await button("Play").click();
+  await expect(button("Stop")).toBeVisible();
+  expect(requests).toHaveLength(2);
+  await page.getByLabel("Script").fill("");
+  await expect(button("Play")).toBeDisabled();
+});
+
+test("cancel and retry leave the player usable", async ({ page }) => {
+  let attempts = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/generate*", async (route) => {
+    attempts++;
+    if (attempts === 1) {
+      await pending;
+      return route.abort();
+    }
+    if (attempts === 2) return route.fulfill({ status: 429 });
+    await route.fulfill(audio);
+  });
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "Play" });
+  await play.click();
+  await expect.poll(() => attempts).toBe(1);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  release();
+  await play.click();
+  await expect(page.locator("footer").getByRole("alert")).toContainText(
+    "Too many requests"
+  );
+  await play.click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect(page.locator("footer").getByRole("alert")).toHaveCount(0);
+});
+
+test("code view reflects the chosen voice and script on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Cedar" }).click();
+  await page.getByLabel("Script").fill("Hello!");
+  await page.getByRole("switch").click();
+  for (const name of ["PY", "JS", "JSON"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    const code = page.locator(".cm-content");
+    await expect(code).toContainText("response.create");
+    await expect(code).toContainText("cedar");
+    await expect(code).toContainText("Hello!");
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth)
+  ).toBeLessThanOrEqual(390);
+});
+
+test("Share without storage keeps the script in the URL fragment", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/share") requests.push(request.method());
+  });
+  await page.goto("/");
+  const input = "Literal #1 + quotes & こんにちは";
+  await page.getByLabel("Script").fill(input);
+  await page.getByRole("button", { name: "Share" }).click();
+  const link = await page.getByRole("dialog").getByRole("textbox").inputValue();
+  expect(new URLSearchParams(new URL(link).hash.slice(1)).get("input")).toBe(input);
+  // Open the shared link as a new document, as a recipient would.
+  await page.goto("about:blank");
+  await page.goto(link);
+  await expect(page.getByLabel("Script")).toHaveValue(input);
+  expect(requests).toHaveLength(0);
+});
+
+test("a blocked Play reuses the generated recording on the next click", async ({ page }) => {
+  let generations = 0;
+  await page.route("**/api/generate*", async (route) => {
+    generations++;
+    await route.fulfill(audio);
+  });
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.src.startsWith("blob:")) return play.call(this);
+      HTMLMediaElement.prototype.play = play;
+      return Promise.reject(new DOMException("Playback blocked", "NotAllowedError"));
+    };
+  });
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  await expect(page.locator("footer").getByRole("alert")).toContainText("Play again");
+  await play.click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  expect(generations).toBe(1);
+});
