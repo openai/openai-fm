@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import {
   getRandomLibrarySet,
@@ -22,11 +22,14 @@ const DevMode = dynamic(() =>
 );
 
 export default function TtsPage({
+  hosted,
   shortLinksEnabled,
 }: {
+  hosted: boolean;
   shortLinksEnabled: boolean;
 }) {
   const [devMode, setDevMode] = useState(false);
+  useEffect(() => appStore.initialize(hosted), [hosted]);
   const isScrollable = useBodyScrollable();
 
   return (
@@ -36,7 +39,7 @@ export default function TtsPage({
     >
       <Header devMode={devMode} setDevMode={setDevMode} />
       {devMode ? <DevMode /> : <Board />}
-      <Footer devMode={devMode} shortLinksEnabled={shortLinksEnabled} />
+      <Footer hosted={hosted} devMode={devMode} shortLinksEnabled={shortLinksEnabled} />
     </div>
   );
 }
