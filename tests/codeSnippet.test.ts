@@ -6,6 +6,7 @@ import { getCodeSnippet, languages, type Language } from "../src/lib/codeSnippet
 import { sample, snippetSources } from "../src/lib/snippetSources.ts";
 import { readingEvent } from "../src/lib/realtime.ts";
 import { LIBRARY, VOICES } from "../src/lib/library.ts";
+import { parseSavedSpeechOptions } from "../src/lib/speechOptions.ts";
 
 const files: Record<Language, string> = {
   py: "speech.py", ts: "speech.mts", cs: "speech.cs",
@@ -51,6 +52,21 @@ for (const language of Object.keys(languages) as Language[]) {
     }
   });
 }
+
+test("an emoji split at a shared text limit matches the browser's form submission", () => {
+  const text = "a".repeat(999) + "🎙";
+  const options = parseSavedSpeechOptions({ voice: "marin", input: text, prompt: text });
+  assert.ok(options);
+  const { voice, input, prompt } = options;
+  const form = new URLSearchParams({ voice, input, prompt });
+  const submitted = { voice, input: form.get("input") ?? "", prompt: form.get("prompt") ?? "" };
+  for (const language of Object.keys(languages) as Language[]) {
+    assert.equal(
+      getCodeSnippet(language, options, snippetSources),
+      getCodeSnippet(language, submitted, snippetSources)
+    );
+  }
+});
 
 test("all presets fit the generation controls and use Realtime voices", () => {
   for (const { input, prompt, voice } of Object.values(LIBRARY)) {

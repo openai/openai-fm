@@ -17,8 +17,12 @@ export type SnippetSources = Record<Language, { before: string; after: string }>
 const controls = /[\p{Cc}\p{Bidi_Control}\u2028\u2029\ufeff]/u;
 
 export function requestLiteral(language: Language, options: SpeechOptions) {
+  // A shared script can be truncated between surrogate pairs. Match the
+  // browser's URLSearchParams conversion before embedding text in source.
+  const { voice } = options;
+  const input = options.input.toWellFormed();
+  const prompt = options.prompt.toWellFormed();
   if (language === "curl") {
-    const { voice, input, prompt } = options;
     return Object.entries({ voice, input, prompt })
       .map(([name, value]) => {
         if (controls.test(value)) {
@@ -29,7 +33,7 @@ export function requestLiteral(language: Language, options: SpeechOptions) {
       .join(" \\\n  ");
   }
 
-  const event = readingEvent(options);
+  const event = readingEvent({ voice, input, prompt });
   // Python and Ruby use the SDK's response.create helper, which adds the envelope.
   const body = language === "py" || language === "rb" ? event.response : event;
   const json = JSON.stringify(body, null, 2).replace(new RegExp(controls, "gu"), (character) => {
