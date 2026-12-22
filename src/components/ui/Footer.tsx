@@ -5,6 +5,7 @@ import s from "./Footer.module.css";
 import { CodeCopyButton } from "../CodeCopyButton";
 import PlayButton from "../PlayButton";
 import { useRecording } from "@/hooks/useRecording";
+import { appStore } from "@/lib/store";
 import { ShareButton } from "../ShareButton";
 
 export const FooterWrapper = ({ children }: { children: ReactNode }) => {
@@ -24,6 +25,7 @@ interface FooterProps {
 
 export const Footer = ({ devMode, shortLinksEnabled }: FooterProps) => {
   const recording = useRecording();
+  const codeView = appStore.useState((state) => state.codeView);
   const downloadLabel = recording.downloading ? "Cancel" : "Download";
   return (
     <FooterWrapper>
@@ -45,7 +47,7 @@ export const Footer = ({ devMode, shortLinksEnabled }: FooterProps) => {
           </Button>
         )}
         {devMode ? (
-          <CodeCopyButton />
+          <CodeCopyButton key={codeView} />
         ) : (
           <ShareButton shortLinksEnabled={shortLinksEnabled} />
         )}

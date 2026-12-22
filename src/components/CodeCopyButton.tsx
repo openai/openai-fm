@@ -1,42 +1,43 @@
-import { Copy, Check } from "./ui/Icons";
-import { Button } from "./ui/Button";
-import { copyText } from "../lib/copyText";
-import { appStore } from "@/lib/store";
+import { useEffect, useState } from "react";
 import { getCodeSnippet } from "@/lib/codeSnippet";
-import { useCopiedDelay } from "@/hooks/useCopiedDelay";
+import { copyText } from "@/lib/copyText";
+import { appStore } from "@/lib/store";
+import { Button } from "./ui/Button";
+import { Copy, Check } from "./ui/Icons";
 
 export const CodeCopyButton = () => {
-  const { copied, trigger } = useCopiedDelay();
+  const [status, setStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
+  const copied = status === "copied";
+  const label = copied ? "Copied" : "Copy";
 
-  const handleCopy = () => {
-    if (copied) {
-      return;
-    }
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = setTimeout(() => setStatus("idle"), 1600);
+    return () => clearTimeout(timeout);
+  }, [copied]);
 
+  const handleCopy = async () => {
+    if (copied || status === "copying") return;
+    setStatus("copying");
     const { input, prompt, voice, codeView } = appStore.getState();
-    const codeValue = getCodeSnippet(codeView, { input, prompt, voice });
-    copyText(codeValue);
+    const code = getCodeSnippet(codeView, { input, prompt, voice });
+    const success = await copyText(code);
+    setStatus(success ? "copied" : "failed");
   };
 
   return (
-    <Button
-      color="secondary"
-      onClick={() => {
-        if (copied) return;
-        trigger();
-        handleCopy();
-      }}
-    >
-      {copied ? (
-        <span className="h-full flex gap-2 items-center justify-center">
-          <Check />
-          <span className="uppercase hidden md:inline pr-3">Copied</span>
-        </span>
-      ) : (
-        <span className="flex gap-2 items-center justify-center">
-          <Copy /> <span className="uppercase hidden md:inline pr-3">Copy</span>
-        </span>
+    <>
+      {status === "failed" && (
+        <p role="alert" className="absolute bottom-full mb-2 w-full bg-background p-2 text-center text-sm">
+          Copy failed. Select the code above and copy it manually.
+        </p>
       )}
-    </Button>
+      <Button color="secondary" aria-label={label} onClick={handleCopy}>
+        <span className="flex gap-2 items-center justify-center">
+          {copied ? <Check /> : <Copy />}
+          <span className="uppercase hidden md:inline pr-3">{label}</span>
+        </span>
+      </Button>
+    </>
   );
 };
