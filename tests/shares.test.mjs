@@ -37,6 +37,49 @@ test("reject malformed JSON, invalid fields and unknown voices before writing", 
   }
 });
 
+test("reject an oversized share while reading it, even without Content-Length", async () => {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(Buffer.from(JSON.stringify(options)));
+      controller.enqueue(Buffer.alloc(24_000, " "));
+    },
+  });
+  const res = await POST(new Request(url, { method: "POST", body, duplex: "half" }));
+  assert.equal(res.status, 400);
+});
+
+test("Neon stores parameters separately and returns rows for existing short links", async (t) => {
+  process.env.POSTGRES_URL = "postgresql://test:mock@db.example.invalid/fm";
+  t.after(() => { delete process.env.POSTGRES_URL; });
+  const saved = new Map();
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    const { query, params } = JSON.parse(init.body);
+    requests.push({ query, params });
+    const [id, ...values] = params;
+    if (query.startsWith("INSERT")) {
+      saved.set(id, values);
+      return Response.json({ fields: [], rows: [] });
+    }
+    const fields = ["input", "prompt", "voice"].map((name) => ({ name, dataTypeID: 25 }));
+    return Response.json({ fields, rows: saved.has(id) ? [saved.get(id)] : [] });
+  });
+
+  const write = await POST(new Request(url, { method: "POST", body: JSON.stringify(options) }));
+  assert.equal(write.status, 200);
+  const { id } = await write.json();
+  assert.deepEqual(requests[0].params, [id, options.input, options.prompt, options.voice]);
+  assert.ok(!requests[0].query.includes(options.input));
+  const read = () => GET(new Request(`${url}?hash=${id}`));
+  assert.deepEqual(await (await read()).json(), options);
+  assert.deepEqual(requests[1].params, [id]);
+
+  saved.set(id, [options.input, options.prompt, "nova"]);
+  assert.deepEqual(await (await read()).json(), { ...options, previousVoice: "nova" });
+  saved.delete(id);
+  assert.equal((await read()).status, 404);
+});
+
 test("missing or malformed share IDs never trigger a database lookup", async () => {
   for (const suffix of ["", "?hash=", "?hash=not-a-uuid"]) {
     assert.equal((await GET(new Request(url + suffix))).status, 404);

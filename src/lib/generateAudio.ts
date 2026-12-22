@@ -1,6 +1,5 @@
 import type { IncomingMessage } from "node:http";
-import { HttpsProxyAgent } from "https-proxy-agent";
-import { getProxyForUrl } from "proxy-from-env";
+import { Agent } from "node:https";
 import WebSocket from "ws";
 import { readingEvent, REALTIME_URL, type SpeechOptions } from "./realtime";
 
@@ -46,11 +45,31 @@ async function handshakeError(response: IncomingMessage) {
   return fallback;
 }
 
+// Keep the npm and ALL_PROXY fallbacks used by existing installations.
+export function realtimeAgent(env: NodeJS.ProcessEnv) {
+  const setting = (name: string) => env[name] || env[name.toUpperCase()];
+  const proxy = setting("npm_config_https_proxy") || setting("https_proxy") ||
+    setting("npm_config_proxy") || setting("all_proxy");
+  if (!proxy) return;
+
+  const url = new URL(proxy.includes("://") ? proxy : `https://${proxy}`);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("Unsupported HTTPS proxy protocol");
+  }
+  const bypass = setting("npm_config_no_proxy") || setting("no_proxy");
+  return new Agent({
+    proxyEnv: {
+      NODE_ENV: env.NODE_ENV,
+      HTTPS_PROXY: url.href,
+      NO_PROXY: bypass?.replace(/\s+/g, ","),
+    },
+  });
+}
+
 function connect(apiKey: string) {
-  const proxy = getProxyForUrl(REALTIME_URL.replace("wss:", "https:"));
   return new WebSocket(REALTIME_URL, {
     headers: { Authorization: `Bearer ${apiKey}` },
-    agent: proxy ? new HttpsProxyAgent(proxy) : undefined,
+    agent: realtimeAgent(process.env),
     maxPayload: 1024 * 1024,
     handshakeTimeout: 10_000,
     perMessageDeflate: false,
