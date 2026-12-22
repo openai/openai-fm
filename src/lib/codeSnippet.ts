@@ -19,7 +19,7 @@ async def main() -> None:
 
     async with openai.audio.speech.with_streaming_response.create(
         model="gpt-4o-mini-tts",
-        voice="${voice}",
+        voice=${JSON.stringify(voice)},
         input=input,
         instructions=instructions,
         response_format="pcm",
@@ -40,7 +40,7 @@ const instructions = ${JSON.stringify(prompt)};
 
 const response = await openai.audio.speech.create({
   model: 'gpt-4o-mini-tts',
-  voice: '${voice}',
+  voice: ${JSON.stringify(voice)},
   input,
   instructions,
 });
