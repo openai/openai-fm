@@ -19,19 +19,25 @@ export const FooterWrapper = ({ children }: { children: ReactNode }) => {
 };
 
 interface FooterProps {
+  hosted: boolean;
   devMode: boolean;
   shortLinksEnabled: boolean;
 }
 
-export const Footer = ({ devMode, shortLinksEnabled }: FooterProps) => {
-  const recording = useRecording();
+export const Footer = ({ hosted, devMode, shortLinksEnabled }: FooterProps) => {
+  const recording = useRecording(hosted);
   const codeView = appStore.useState((state) => state.codeView);
   const downloadLabel = recording.downloading ? "Cancel" : "Download";
   return (
     <FooterWrapper>
       {recording.error && (
-        <div role="alert" className="mb-2 text-sm text-center">
+        <div role="alert" className="mb-2 rounded bg-[#ececec] p-1 text-sm text-center">
           {recording.error}
+          {recording.limited && (
+            <a className="underline ml-2" href="https://developers.openai.com/api/docs/guides/realtime">
+              Build with the Realtime API
+            </a>
+          )}
         </div>
       )}
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">

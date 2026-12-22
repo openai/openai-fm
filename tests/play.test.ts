@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
 import { MODEL_ACCESS_MESSAGE, type SpeechOptions } from "../src/lib/realtime.ts";
 
-type Generate = (url: string, options: {
+type RecordingFetch = (url: string, options: {
   method: string;
   signal: AbortSignal;
-  body: URLSearchParams;
+  body?: URLSearchParams;
 }) => Response | Promise<Response>;
 
 function ok() {
@@ -47,7 +47,7 @@ mock.module("../src/lib/downloadAudio.ts", {
 const { useRecording } = await import("../src/hooks/useRecording.ts");
 const readBlob = globalThis.fetch;
 
-function createPlayer(t: TestContext) {
+function createPlayer(t: TestContext, hosted: boolean) {
   const state = { input: "あ".repeat(999), prompt: "い".repeat(999), voice: "coral" };
   const hooks: { current: unknown }[] = [];
   let index = 0;
@@ -65,7 +65,7 @@ function createPlayer(t: TestContext) {
   }
 
   const serviceWorker: { controller: object | null } = { controller: {} };
-  const fetch = t.mock.fn<Generate>(ok);
+  const fetch = t.mock.fn<RecordingFetch>(ok);
   t.mock.method(globalThis, "fetch", fetch);
   Reflect.set(globalThis, "Audio", Audio);
   Reflect.set(navigator, "serviceWorker", serviceWorker);
@@ -89,14 +89,14 @@ function createPlayer(t: TestContext) {
     render() {
       index = 0;
       // biome-ignore lint/correctness/useHookAtTopLevel: This test renderer supplies the mocked React hooks above.
-      return useRecording();
+      return useRecording(hosted);
     },
     click() { return this.render().play(); },
   };
 }
 
-function player(t: TestContext) {
-  current = createPlayer(t);
+function player(t: TestContext, hosted = false) {
+  current = createPlayer(t, hosted);
   return current;
 }
 
@@ -186,7 +186,7 @@ for (const controller of [null, {}]) {
       assert.equal(url, "/api/generate");
       assert.equal(options.method, "POST");
       for (const key of ["input", "prompt", "voice"] as const) {
-        assert.equal(options.body.get(key), p.state[key]);
+        assert.equal(options.body?.get(key), p.state[key]);
       }
       return ok();
     });
@@ -283,7 +283,7 @@ test("Play and Download finish from one POST and an edit replaces the recording"
   await p.render().download();
   await p.click();
   assert.equal(p.fetch.mock.callCount(), 2);
-  assert.equal(p.fetch.mock.calls[1].arguments[1].body.get("input"), "Updated");
+  assert.equal(p.fetch.mock.calls[1].arguments[1].body?.get("input"), "Updated");
   assert.equal(p.downloads, 2);
   assert.equal(p.render().playback, "playing");
 });
@@ -362,4 +362,151 @@ test("cancelling both actions aborts generation when the last one cancels", asyn
   await Promise.all(pending);
   assert.equal(page.downloads, 0);
   assert.equal(page.render().playback, "idle");
+});
+
+test("hosted exports reserve once per click and denial preserves playback", async t => {
+  const p = player(t, true);
+  const calls: [string, string | null | undefined][] = [];
+  p.fetch.mock.mockImplementation((url, options) => {
+    calls.push([url, options.body?.get("intent")]);
+    return url === "/api/generate" ? ok() :
+      new Response(null, { status: 429, headers: { "X-Demo-Error": "download" } });
+  });
+  await p.render().download();
+  await p.click();
+  await p.render().download();
+  assert.deepEqual(calls, [["/api/generate", "download"], ["/api/download", undefined]]);
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().playback, "playing");
+  assert.ok(p.render().limited);
+  assert.match(p.render().error, /weekly/);
+});
+
+test("a cancelled hosted authorization cannot download a later recording", async t => {
+  const p = player(t, true);
+  await p.click();
+  const { promise, resolve } = Promise.withResolvers<Response>();
+  const auth = Promise.withResolvers<AbortSignal>();
+  p.fetch.mock.mockImplementation((_, options) => {
+    auth.resolve(options.signal);
+    return promise;
+  });
+  const pending = p.render().download();
+  const signal = await auth.promise;
+  await p.render().download();
+  assert.equal(signal.aborted, true);
+  p.fetch.mock.mockImplementation(() => new Response(null, { status: 204 }));
+  await p.render().download();
+  resolve(new Response(null, { status: 204 }));
+  await pending;
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().playback, "playing");
+});
+
+test("hosted errors separate demo quotas, upstream limits and storage failures", async t => {
+  const p = player(t, true);
+  for (const [status, code, expected] of [
+    [429, "generation", /daily/],
+    [429, "", /Too many/],
+    [503, "unavailable", /temporarily/],
+  ] as const) {
+    p.fetch.mock.mockImplementation(() => new Response("private", { status, headers: { "X-Demo-Error": code } }));
+    await p.click();
+    assert.match(p.render().error, expected);
+    assert.equal(p.render().limited, code === "generation");
+  }
+});
+
+test("cancelling a hosted export after Stop keeps the completed recording", async t => {
+  const p = player(t, true);
+  const calls: string[] = [];
+  const started = Promise.withResolvers<void>();
+  const auth = Promise.withResolvers<Response>();
+  p.fetch.mock.mockImplementation(url => {
+    calls.push(url);
+    if (url === "/api/generate") return ok();
+    started.resolve();
+    return auth.promise;
+  });
+  await p.click();
+  await p.click();
+  const pending = p.render().download();
+  await started.promise;
+  await p.render().download();
+  await p.click();
+  auth.resolve(new Response(null, { status: 204 }));
+  await pending;
+  assert.equal(p.downloads, 0);
+  assert.equal(p.render().playback, "playing");
+  assert.deepEqual(calls, ["/api/generate", "/api/download"]);
+});
+
+for (const scenario of ["play", "cancel", "unavailable"]) {
+  test(`a Play joining a hosted export respects the result and cancellation (${scenario})`, async t => {
+    const p = player(t, true);
+    const initial = Promise.withResolvers<Response>();
+    const calls: (string | null)[] = [];
+    p.fetch.mock.mockImplementation((_, { body }) => {
+      assert.ok(body);
+      calls.push(body.get("intent"));
+      return calls.length === 1 ? initial.promise : ok();
+    });
+    const pending = [p.render().download(), p.click()];
+    if (scenario === "cancel") await p.click();
+    initial.resolve(new Response(null, {
+      status: scenario === "unavailable" ? 503 : 429,
+      headers: { "X-Demo-Error": scenario === "unavailable" ? "unavailable" : "download" },
+    }));
+    await Promise.all(pending);
+    assert.equal(p.downloads, 0);
+    assert.equal(p.render().downloading, false);
+    assert.equal(p.render().playback, scenario === "play" ? "playing" : "idle");
+    assert.deepEqual(calls, scenario === "play" ? ["download", null] : ["download"]);
+    assert.match(p.render().error, scenario === "unavailable" ? /temporarily/ : /weekly/);
+  });
+}
+
+for (const retry of [false, true]) {
+  test(`a cancelled export's late denial leaves Play and any replacement alone (retry=${retry})`, async t => {
+    const p = player(t, true);
+    const first = Promise.withResolvers<Response>();
+    const calls: string[] = [];
+    p.fetch.mock.mockImplementation((url, { body }) => {
+      calls.push(url);
+      if (url === "/api/download") return new Response(null, { status: 204 });
+      assert.ok(body);
+      return body.has("intent") ? first.promise : ok();
+    });
+    const pending = [p.render().download(), p.click()];
+    await p.render().download();
+    if (retry) pending.push(p.render().download());
+    first.resolve(new Response(null, { status: 429, headers: { "X-Demo-Error": "download" } }));
+    await Promise.all(pending);
+    assert.equal(p.render().error, "");
+    assert.equal(p.render().playback, "playing");
+    assert.equal(p.render().downloading, false);
+    assert.equal(p.downloads, retry ? 1 : 0);
+    assert.deepEqual(calls, ["/api/generate", "/api/generate", ...(retry ? ["/api/download"] : [])]);
+  });
+}
+
+test("a playback error does not cancel an independent export awaiting approval", async t => {
+  const p = player(t, true);
+  await p.click();
+  const started = Promise.withResolvers<AbortSignal>();
+  const auth = Promise.withResolvers<Response>();
+  p.fetch.mock.mockImplementation((_, { signal }) => {
+    started.resolve(signal);
+    return auth.promise;
+  });
+  const pending = p.render().download();
+  const signal = await started.promise;
+  p.audio.onerror();
+  assert.equal(p.render().playback, "idle");
+  assert.equal(p.render().downloading, true);
+  assert.equal(signal.aborted, false);
+  auth.resolve(new Response(null, { status: 204 }));
+  await pending;
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().downloading, false);
 });
