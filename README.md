@@ -4,43 +4,40 @@
 ![NextJS](https://img.shields.io/badge/Built_with-NextJS-blue)
 ![OpenAI API](https://img.shields.io/badge/Powered_by-OpenAI_API-orange)
 
-[OpenAI.fm](https://openai.fm) is an interactive demo to showcase the new OpenAI text-to-speech models.
-It is built with NextJS and the [Speech API](https://platform.openai.com/docs/api-reference/audio/createSpeech).
+[OpenAI.fm](https://openai.fm) is a Next.js demo for trying voices and speaking styles, downloading audio, and exporting code examples.
 
-For more information about text-to-speech using the OpenAI API, check out our [documentation](https://platform.openai.com/docs/guides/text-to-speech).
+> [!WARNING]
+> This sample and its exported code use `gpt-4o-mini-tts` on `/v1/audio/speech`.
+> The model is [scheduled to shut down on January 6, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-01-text-to-speech-models).
+> For new integrations, use [the Realtime API](https://developers.openai.com/api/docs/guides/realtime) with `gpt-realtime-2.1-mini`.
+> The Speech endpoint does not accept this replacement model. See the [text-to-speech guide](https://developers.openai.com/api/docs/guides/text-to-speech).
 
 ![screenshot](./public/screenshot.jpg)
 
 ## How to run
 
-1. **Set up the OpenAI API:**
+Use Node.js 22 and npm. You can explore voices, edit presets, and view code without credentials.
+Play and Download require a server-side [OpenAI API key](https://platform.openai.com/api-keys) with access to the model and incur API usage.
 
-   - If you're new to the OpenAI API, [sign up for an account](https://platform.openai.com/signup).
-   - Follow the [Quickstart](https://platform.openai.com/docs/quickstart) to retrieve your API key.
-
-2. **Clone the Repository:**
+1. Clone the repository and enter the project directory.
 
    ```bash
    git clone https://github.com/openai/openai-fm.git
+   cd openai-fm
    ```
 
-3. **Set the OpenAI API key:**
-
-   2 options:
-
-   - Set the `OPENAI_API_KEY` environment variable [globally in your system](https://platform.openai.com/docs/libraries#create-and-export-an-api-key)
-   - Set the `OPENAI_API_KEY` environment variable in the project: Create a `.env` file at the root of the project and add the following line (see `.env.example` for reference):
+2. Install the versions recorded in the lockfile.
 
    ```bash
-   OPENAI_API_KEY=<your_api_key>
+   npm ci
    ```
 
-4. **Install dependencies:**
+3. To generate audio, export `OPENAI_API_KEY` in your shell or add it to an ignored `.env.local` file in the project root. See [.env.example](.env.example). Restart the server after changing environment variables.
 
-   Run in the project root:
+4. Start the local server and open [http://localhost:3000](http://localhost:3000).
 
    ```bash
-   npm install
+   npm run dev -- --hostname 127.0.0.1
    ```
 
 5. **(Optional) Enable short share links**
@@ -57,16 +54,12 @@ For more information about text-to-speech using the OpenAI API, check out our [d
    CREATE TABLE IF NOT EXISTS shares (id uuid PRIMARY KEY, input text, prompt text, voice text);
    ```
 
-6. **Run the app:**
+## Local checks
 
-   ```bash
-   npm run dev
-   ```
+Run `npm run lint` and `npm run build` with the development server stopped. The build downloads JetBrains Mono from Google Fonts. To check the production build locally, run `npm start -- --hostname 127.0.0.1`.
 
-   The app will be available at [`http://localhost:3000`](http://localhost:3000).
-
-> [!NOTE]  
-> Be aware that if you deploy this app to a public server, you are responsible for any usage it may incur using your OpenAI API key.
+> [!NOTE]
+> A publicly reachable server lets other people generate audio using your API key. Protect it with authentication, rate limits, and spending controls before deploying.
 
 ## Contributors
 
