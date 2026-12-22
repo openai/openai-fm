@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { require as tsRequire } from "tsx/cjs/api";
 
 // Never use a developer’s database in the no-storage tests.
-delete process.env.POSTGRES_URL;
+for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "OPENAI_API_KEY", "POSTGRES_URL"]) {
+  delete process.env[key];
+}
 
 const { parseSpeechOptions } = tsRequire(
   "../src/lib/speechOptions.ts",

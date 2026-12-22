@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { require as tsRequire } from "tsx/cjs/api";
 
 // These cases must never send a request, even with a real local environment.
-delete process.env.OPENAI_API_KEY;
+for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "OPENAI_API_KEY", "POSTGRES_URL"]) {
+  delete process.env[key];
+}
 const { POST } = tsRequire("../src/app/api/generate/route.ts", import.meta.url);
 const options = { input: "Hello", prompt: "", voice: "cedar" };
 function post(body, headers) {

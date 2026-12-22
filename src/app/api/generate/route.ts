@@ -1,10 +1,13 @@
+import { hostedEnabled, unavailable } from "@/hosted/policy";
+import { hostedRecording } from "@/hosted/recording";
+import { sameOrigin } from "@/hosted/request";
 import { generateAudio, GenerationError } from "@/lib/generateAudio";
 import { MODEL_ACCESS_MESSAGE } from "@/lib/realtime";
 import { parseSpeechOptions } from "@/lib/speechOptions";
 import { readSpeechBody } from "../readSpeechBody";
 
 export const runtime = "nodejs";
-export const maxDuration = 65;
+export const maxDuration = 70;
 
 async function readOptions(request: Request) {
   const body = await readSpeechBody(request);
@@ -17,30 +20,38 @@ async function readOptions(request: Request) {
     options.prompt !== data.get("prompt")
   )
     return null;
-  return options;
+  return { options, download: data.get("intent") === "download" };
 }
 
 export async function POST(request: Request) {
-  const site = request.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") {
+  const hosted = hostedEnabled();
+  const started = Date.now();
+  if (!sameOrigin(request, hosted)) {
     return new Response(null, { status: 403 });
   }
   const type = request.headers.get("content-type")?.split(";")[0];
   if (type !== "application/x-www-form-urlencoded") {
     return new Response(null, { status: 415 });
   }
-  const options = await readOptions(request).catch(() => null);
-  if (!options) {
+  const parsed = await readOptions(request).catch(() => null);
+  if (!parsed) {
     return new Response("Invalid generation parameters", { status: 400 });
   }
 
-  const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) {
+  // Leave time for a preset read (1s), reservation (3s) and generation (60s).
+  if (hosted && Date.now() - started > 5000) return unavailable();
+
+  const { options, download } = parsed;
+  const key = process.env.OPENAI_API_KEY?.trim() ?? "";
+  if (!hosted && !key) {
     return new Response("Audio generation is not configured", { status: 503 });
   }
 
   try {
-    const wav = await generateAudio(options, key, request.signal);
+    const wav = hosted
+      ? await hostedRecording(request, options, download)
+      : await generateAudio(options, key, request.signal);
+    if (wav instanceof Response) return wav;
     return new Response(wav, {
       headers: {
         "Content-Type": "audio/wav",
@@ -49,6 +60,9 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    if (hosted && error instanceof GenerationError && (error.code || error.status === 503)) {
+      return unavailable();
+    }
     if (error instanceof GenerationError && error.code === "model_not_found") {
       return new Response(MODEL_ACCESS_MESSAGE, {
         status: error.status,
