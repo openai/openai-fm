@@ -70,6 +70,7 @@ test("no partial, empty, corrupt or oversized recordings escape", async () => {
 
 test("Realtime errors and failed readings classify codes without returning partial audio", async () => {
   for (const [code, status] of [
+    ["invalid_api_key", 503],
     ["model_not_found", 404],
     ["rate_limit_exceeded", 429],
     ["other", 502],

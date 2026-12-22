@@ -15,32 +15,35 @@ export class GenerationError extends Error {
 }
 
 function realtimeError(code: unknown) {
+  if (code === "invalid_api_key") return new GenerationError(503);
   if (code === "model_not_found") return new GenerationError(404, code);
   return new GenerationError(code === "rate_limit_exceeded" ? 429 : 502);
 }
 
 async function handshakeError(response: IncomingMessage) {
   const status = response.statusCode;
-  if (status !== 403 && status !== 404) {
+  if (status !== 401 && status !== 403 && status !== 404) {
     return new GenerationError(status === 429 ? 429 : 502);
   }
 
   // A proxy can also reject the handshake. Only trust an explicit error code
   // in a small JSON response, and never forward the upstream message.
+  const fallback = new GenerationError(status === 401 ? 502 : status);
   try {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of response) {
       size += chunk.length;
-      if (size > 8192) return new GenerationError(status);
+      if (size > 8192) return fallback;
       chunks.push(chunk);
     }
     const code = JSON.parse(Buffer.concat(chunks).toString("utf8"))?.error?.code;
-    if (code === "model_not_found") return new GenerationError(status, code);
+    if (status !== 404 && code === "invalid_api_key") return realtimeError(code);
+    if (status !== 401 && code === "model_not_found") return new GenerationError(status, code);
   } catch {
-    // A truncated or non-JSON rejection still has a useful HTTP status.
+    // Keep the generic response for truncated or non-JSON rejections.
   }
-  return new GenerationError(status);
+  return fallback;
 }
 
 function connect(apiKey: string) {

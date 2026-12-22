@@ -262,6 +262,27 @@ test("Play and Download finish from one POST and an edit replaces the recording"
   assert.equal(p.render().playback, "playing");
 });
 
+test("a rejected key releases Play and Download for retry without exposing details", async (t) => {
+  const p = player();
+  t.after(() => p.cleanup());
+  p.fetch = t.mock.fn(() => new Response("private key details", { status: 503 }));
+  await Promise.all([p.click(), p.render().download()]);
+  assert.equal(p.fetch.mock.callCount(), 1);
+  assert.match(p.render().error, /valid OpenAI API key/);
+  assert.doesNotMatch(p.render().error, /private key details/);
+  assert.equal(p.render().playback, "idle");
+  assert.equal(p.render().downloading, false);
+  assert.equal(p.downloads, 0);
+
+  p.fetch.mock.mockImplementation(ok);
+  await p.render().download();
+  await p.click();
+  assert.equal(p.fetch.mock.callCount(), 2);
+  assert.equal(p.downloads, 1);
+  assert.equal(p.render().playback, "playing");
+  assert.equal(p.render().error, "");
+});
+
 test("Play can recover from cancellation followed by a rate limit", async (t) => {
   const p = player();
   t.after(() => p.cleanup());

@@ -7,7 +7,7 @@ const messages: Record<number | "model_not_found", string> = {
   model_not_found: MODEL_ACCESS_MESSAGE,
   400: "Check the voice, script and vibe and try again.",
   429: "Too many requests. Wait a moment and try again.",
-  503: "Audio needs an OpenAI API key on the server.",
+  503: "Set a valid OpenAI API key on the server, then restart it.",
   504: "Generation timed out. Try a shorter script.",
 };
 
