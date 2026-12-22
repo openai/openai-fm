@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { getProxyForUrl } from "proxy-from-env";
 import WebSocket from "ws";
@@ -8,9 +9,38 @@ const MAX_PCM_BYTES = 4_000_000;
 const TIMEOUT_MS = 60_000;
 
 export class GenerationError extends Error {
-  constructor(public status = 502) {
+  constructor(public status = 502, public code?: "model_not_found") {
     super("Audio generation failed");
   }
+}
+
+function realtimeError(code: unknown) {
+  if (code === "model_not_found") return new GenerationError(404, code);
+  return new GenerationError(code === "rate_limit_exceeded" ? 429 : 502);
+}
+
+async function handshakeError(response: IncomingMessage) {
+  const status = response.statusCode;
+  if (status !== 403 && status !== 404) {
+    return new GenerationError(status === 429 ? 429 : 502);
+  }
+
+  // A proxy can also reject the handshake. Only trust an explicit error code
+  // in a small JSON response, and never forward the upstream message.
+  try {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of response) {
+      size += chunk.length;
+      if (size > 8192) return new GenerationError(status);
+      chunks.push(chunk);
+    }
+    const code = JSON.parse(Buffer.concat(chunks).toString("utf8"))?.error?.code;
+    if (code === "model_not_found") return new GenerationError(status, code);
+  } catch {
+    // A truncated or non-JSON rejection still has a useful HTTP status.
+  }
+  return new GenerationError(status);
 }
 
 function connect(apiKey: string) {
@@ -73,9 +103,10 @@ export async function generateAudio(
     signal.addEventListener("abort", abort, { once: true });
     socket.on("error", () => finish(new GenerationError()));
     socket.on("close", () => finish(new GenerationError()));
-    socket.on("unexpected-response", (request, response) => {
+    socket.on("unexpected-response", async (request, response) => {
+      const error = await handshakeError(response);
       request.destroy();
-      finish(new GenerationError(response.statusCode === 429 ? 429 : 502));
+      finish(error);
     });
     socket.on("open", () => {
       socket.send(JSON.stringify(readingEvent(options)));
@@ -98,9 +129,13 @@ export async function generateAudio(
             break;
           }
           case "error":
-            finish(new GenerationError(event.error?.code === "rate_limit_exceeded" ? 429 : 502));
+            finish(realtimeError(event.error?.code));
             break;
           case "response.done":
+            if (event.response.status === "failed") {
+              finish(realtimeError(event.response.status_details?.error?.code));
+              break;
+            }
             // audio.done can precede a cancelled or incomplete response.
             if (event.response.status !== "completed" || !size || size % 2) {
               throw new GenerationError();

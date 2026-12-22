@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appStore } from "@/lib/store";
 import { downloadAudio } from "@/lib/downloadAudio";
+import { MODEL_ACCESS_MESSAGE } from "@/lib/realtime";
+import { appStore } from "@/lib/store";
 
-const messages: Record<number, string> = {
+const messages: Record<number | "model_not_found", string> = {
+  model_not_found: MODEL_ACCESS_MESSAGE,
   400: "Check the voice, script and vibe and try again.",
   429: "Too many requests. Wait a moment and try again.",
   503: "Audio needs an OpenAI API key on the server.",
@@ -16,7 +18,11 @@ async function requestAudio(signal: AbortSignal) {
     body: new URLSearchParams({ input, prompt, voice }),
     signal,
   });
-  if (!response.ok) throw new Error(messages[response.status]);
+  if (!response.ok) {
+    const denied = (response.status === 403 || response.status === 404) &&
+      response.headers.get("X-Generation-Error") === "model_not_found";
+    throw new Error(denied ? messages.model_not_found : messages[response.status]);
+  }
   const blob = await response.blob();
   if (!blob.size || !blob.type.startsWith("audio/")) throw new Error();
   return blob;

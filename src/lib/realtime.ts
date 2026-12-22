@@ -1,5 +1,7 @@
-export const REALTIME_URL =
-  "wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini";
+const MODEL = "gpt-realtime-2.1-mini";
+export const REALTIME_URL = `wss://api.openai.com/v1/realtime?model=${MODEL}`;
+export const MODEL_ACCESS_MESSAGE =
+  `Check that the server's OpenAI project has access to ${MODEL}.`;
 
 export interface SpeechOptions {
   input: string;

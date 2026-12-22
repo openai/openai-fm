@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { require as tsRequire } from "tsx/cjs/api";
 import ts from "typescript";
 
+const { MODEL_ACCESS_MESSAGE } = tsRequire("../src/lib/realtime.ts", import.meta.url);
 const source = new URL("../src/hooks/useRecording.ts", import.meta.url);
 const { outputText } = ts.transpileModule(readFileSync(source, "utf8"), {
   compilerOptions: {
@@ -40,6 +42,7 @@ function player() {
     downloads: 0,
     require: (name) => name === "react" ? react : {
       appStore,
+      MODEL_ACCESS_MESSAGE,
       downloadAudio: () => { page.downloads++; },
     },
     navigator: { serviceWorker: { controller: {} } },
@@ -188,6 +191,27 @@ for (const [name, response] of Object.entries({
     p.cleanup();
   });
 }
+
+test("an old model rejection cannot interrupt a new recording", async (t) => {
+  const p = player();
+  t.after(() => p.cleanup());
+  const denied = () => new Response("private", {
+    status: 404, headers: { "X-Generation-Error": "model_not_found" },
+  });
+  p.fetch = denied;
+  await p.click();
+  assert.equal(p.render().error, MODEL_ACCESS_MESSAGE);
+  const { promise, resolve } = Promise.withResolvers();
+  p.fetch = () => promise;
+  const pending = p.click();
+  p.changed({ ...p.state, input: "new" }, p.state);
+  p.fetch = ok;
+  await p.click();
+  resolve(denied());
+  await pending;
+  assert.equal(p.render().error, "");
+  assert.equal(p.render().playback, "playing");
+});
 
 test("a late response cannot take over playback after an edit", async () => {
   const p = player();
