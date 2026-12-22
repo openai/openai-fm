@@ -74,7 +74,7 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
 
 ## Local checks
 
-With the development server stopped, run the same checks as [CI](.github/workflows/ci.yml). These run on pull requests and pushes to `main`. The tests use no API keys or database credentials.
+Stop the development server before running these checks. The tests use no API keys or database credentials.
 
 ```bash
 npm ci
@@ -90,6 +90,24 @@ JetBrains Mono is served locally through Fontsource under the [SIL Open Font Lic
 
 > [!NOTE]
 > A publicly reachable server lets other people generate audio using your API key. Protect it with authentication, rate limits, and spending controls before deploying.
+
+## Continuous integration and delivery
+
+[GitHub Actions](.github/workflows/ci.yml) checks every pull request, pushes to `main` and manual runs on Linux x64 with Node.js 22. After install, lint, type checking and unit tests, it installs Chromium and runs `npm run package`. This command builds a Next.js standalone server, includes browser assets and runs the Playwright tests against a fresh extraction. To reproduce this step on Linux, use a clean checkout with Bash, tar, sha256sum and Chromium installed through Playwright. Run it in place of `npm run build` and `npm run test:e2e` above.
+
+A successful push to `main` saves an archive and SHA-256 checksum in GitHub Actions for 14 days. The artifact name includes the commit SHA and run attempt. Pull requests and manual checks skip upload. The workflow has read-only repository permissions and no deployment credentials. Hosting and promotion are separate operator decisions.
+
+To try a trusted build, download the artifact for the desired commit, unzip it and run these commands from the extracted directory on Linux x64 with Node.js 22.
+
+```bash
+sha256sum -c openai-fm.tar.gz.sha256
+mkdir openai-fm-server
+tar -xzf openai-fm.tar.gz -C openai-fm-server
+cd openai-fm-server
+HOSTNAME=127.0.0.1 PORT=3000 node server.js
+```
+
+Provide any credentials through the server environment at runtime. To switch back to a previous build, verify its checksum, extract it to its own directory and restart that version with the same runtime configuration.
 
 ## Contributors
 
