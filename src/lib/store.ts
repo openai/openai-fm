@@ -10,6 +10,7 @@ import {
 
 export interface AppState {
   voice: string;
+  previousVoice?: string;
   input: string;
   inputDirty: boolean;
   prompt: string;
@@ -56,8 +57,10 @@ class AppStore {
           draft.input = data.input;
           draft.prompt = data.prompt;
           draft.voice = data.voice;
+          draft.previousVoice = data.previousVoice;
           const vibe = getLibraryByPrompt(data.prompt);
           draft.selectedEntry = vibe;
+          draft.inputDirty = data.input !== vibe?.input;
           if (vibe && !draft.librarySet.some((entry) => entry.name === vibe.name)) {
             draft.librarySet[0] = vibe;
           }

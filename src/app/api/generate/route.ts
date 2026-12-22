@@ -1,126 +1,67 @@
-import { NextRequest, userAgent } from "next/server";
-import { MAX_INPUT_LENGTH, MAX_PROMPT_LENGTH, VOICES } from "@/lib/library";
+import { generateAudio, GenerationError } from "@/lib/generateAudio";
+import { parseSpeechOptions } from "@/lib/speechOptions";
 
-// GET handler that proxies requests to the OpenAI TTS API and streams
-// the response back to the client.
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
+export const runtime = "nodejs";
+export const maxDuration = 65;
 
-  const ua = userAgent(req);
-  const response_format = ua.engine?.name === "Blink" ? "wav" : "mp3";
-
-  // Get parameters from the query string
-  let input = searchParams.get("input") || "";
-  let prompt = searchParams.get("prompt") || "";
-  const voice = searchParams.get("voice") || "";
-  const vibe = searchParams.get("vibe") || "audio";
-
-  // Truncate input and prompt to max 1000 characters
-  // Frontend handles this, but we'll do it here too
-  // to avoid extra requests to the server
-  input = input.slice(0, MAX_INPUT_LENGTH);
-  prompt = prompt.slice(0, MAX_PROMPT_LENGTH);
-
-  if (!VOICES.includes(voice)) {
-    return new Response("Invalid voice", { status: 400 });
-  }
-
-  try {
-    const apiResponse = await fetch("https://api.openai.com/v1/audio/speech", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini-tts",
-        input,
-        response_format,
-        voice,
-        // Don't pass if empty
-        ...(prompt && { instructions: prompt }),
-      }),
-    });
-    if (!apiResponse.ok) {
-      return new Response(`An error occurred while generating the audio.`, {
-        status: apiResponse.status,
-      });
+// Two 1,000-character strings can expand to 18 KB when URL encoded.
+async function readOptions(request: Request) {
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 24_000) {
+      await reader.cancel();
+      return null;
     }
-
-    const filename = `openai-fm-${voice}-${vibe}.${response_format}`;
-
-    // Stream response back to client.
-    return new Response(apiResponse.body, {
-      headers: {
-        "Content-Type": response_format === "wav" ? "audio/wav" : "audio/mpeg",
-        "Content-Disposition": `inline; filename="${filename}"`,
-        "Cache-Control": "no-cache",
-      },
-    });
-  } catch (err) {
-    console.error("Error generating speech:", err);
-    return new Response("Error generating speech", {
-      status: 500,
-    });
+    chunks.push(value);
   }
+
+  const data = new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+  const options = parseSpeechOptions(Object.fromEntries(data));
+  if (
+    !options?.input.trim() ||
+    options.input !== data.get("input") ||
+    options.prompt !== data.get("prompt")
+  )
+    return null;
+  return options;
 }
 
-export async function POST(req: NextRequest) {
-  const ua = userAgent(req);
-  const response_format = ua.engine?.name === "Blink" ? "wav" : "mp3";
+export async function POST(request: Request) {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") {
+    return new Response(null, { status: 403 });
+  }
+  const type = request.headers.get("content-type")?.split(";")[0];
+  if (type !== "application/x-www-form-urlencoded") {
+    return new Response(null, { status: 415 });
+  }
+  const options = await readOptions(request).catch(() => null);
+  if (!options) {
+    return new Response("Invalid generation parameters", { status: 400 });
+  }
 
-  const formData = await req.formData();
-  let input = formData.get("input")?.toString() || "";
-  let prompt = formData.get("prompt")?.toString() || "";
-  const voice = formData.get("voice")?.toString() || "";
-  const vibe = formData.get("vibe") || "audio";
-
-  // Truncate input and prompt to max 1000 characters
-  // Frontend handles this, but we'll do it here too
-  // to avoid extra requests to the server
-  input = input.slice(0, MAX_INPUT_LENGTH);
-  prompt = prompt.slice(0, MAX_PROMPT_LENGTH);
-
-  if (!VOICES.includes(voice)) {
-    return new Response("Invalid voice", { status: 400 });
+  const key = process.env.OPENAI_API_KEY?.trim();
+  if (!key) {
+    return new Response("Audio generation is not configured", { status: 503 });
   }
 
   try {
-    const apiResponse = await fetch("https://api.openai.com/v1/audio/speech", {
-      method: "POST",
+    const wav = await generateAudio(options, key, request.signal);
+    return new Response(wav, {
       headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini-tts",
-        input,
-        response_format,
-        voice,
-        // Don't pass if empty
-        ...(prompt && { instructions: prompt }),
-      }),
-    });
-    if (!apiResponse.ok) {
-      return new Response(`An error occurred while generating the audio.`, {
-        status: apiResponse.status,
-      });
-    }
-
-    const filename = `openai-fm-${voice}-${vibe}.${response_format}`;
-
-    // Stream response back to client.
-    return new Response(apiResponse.body, {
-      headers: {
-        "Content-Type": response_format === "wav" ? "audio/wav" : "audio/mpeg",
-        "Content-Disposition": `inline; filename="${filename}"`,
-        "Cache-Control": "no-cache",
+        "Content-Type": "audio/wav",
+        "Content-Disposition": `inline; filename="openai-fm-${options.voice}.wav"`,
+        "Cache-Control": "no-store",
       },
     });
-  } catch (err) {
-    console.error("Error generating speech:", err);
-    return new Response("Error generating speech", {
-      status: 500,
-    });
+  } catch (error) {
+    const status = error instanceof GenerationError ? error.status : 502;
+    return new Response("Audio generation failed", { status });
   }
 }

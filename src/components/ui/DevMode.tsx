@@ -80,12 +80,13 @@ export const DevMode: React.FC = () => {
         tabs={[
           { id: "py", labelMobile: "PY", labelDesktop: "Python" },
           { id: "js", labelMobile: "JS", labelDesktop: "JavaScript" },
-          { id: "curl", labelMobile: "CURL", labelDesktop: "cURL" },
+          { id: "json", labelMobile: "JSON", labelDesktop: "JSON" },
         ]}
       >
         <div id="py" className={clsx(s.Container, "bg-screen")}>
           <CodeMirror
             value={getCodeSnippet("py", { input, prompt, voice })}
+            editable={false}
             height={height}
             extensions={[python(), editorTheme]}
             basicSetup={setup}
@@ -95,15 +96,17 @@ export const DevMode: React.FC = () => {
         <div id="js" className={clsx(s.Container, "bg-screen")}>
           <CodeMirror
             value={getCodeSnippet("js", { input, prompt, voice })}
+            editable={false}
             height={height}
             extensions={[javascript(), editorTheme]}
             basicSetup={setup}
             theme={fmTheme}
           />
         </div>
-        <div id="curl" className={clsx(s.Container, "bg-screen")}>
+        <div id="json" className={clsx(s.Container, "bg-screen")}>
           <CodeMirror
-            value={getCodeSnippet("curl", { input, prompt, voice })}
+            value={getCodeSnippet("json", { input, prompt, voice })}
+            editable={false}
             height={height}
             extensions={[editorTheme]}
             basicSetup={setup}

@@ -6,13 +6,21 @@
 
 [OpenAI.fm](https://openai.fm) is a Next.js demo for trying voices and speaking styles, downloading audio, and exporting code examples.
 
-> [!WARNING]
-> This sample and its exported code use `gpt-4o-mini-tts` on `/v1/audio/speech`.
-> The model is [scheduled to shut down on January 6, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-01-text-to-speech-models).
-> For new integrations, use [the Realtime API](https://developers.openai.com/api/docs/guides/realtime) with `gpt-realtime-2.1-mini`.
-> The Speech endpoint does not accept this replacement model. See the [text-to-speech guide](https://developers.openai.com/api/docs/guides/text-to-speech).
+This version uses [the Realtime API](https://developers.openai.com/api/docs/guides/realtime) with `gpt-realtime-2.1-mini`. The [previous Speech model is scheduled to shut down on January 6, 2027](https://developers.openai.com/api/docs/deprecations#2026-10-01-text-to-speech-models). The replacement requires a new API integration.
 
-![screenshot](./public/screenshot.jpg)
+## How it works
+
+- The browser posts a script, voice and optional direction to the local Next.js server. Both text fields accept up to 1,000 UTF-16 code units. Only the server connects to OpenAI over WebSocket. No microphone or database is required.
+- The server requests one reading, waits for a completed response, and returns a mono 24 kHz WAV. Playback starts after generation. The server stops after 60 seconds or 4 MB of PCM audio. Try a shorter script if a recording fails.
+- Play and Download reuse one recording in the current tab. Editing the script, voice or direction discards it. Cancelling Play or Download leaves the other action running. Cancelling both stops the request. A cancelled request can still incur charges.
+- Realtime is conversational and may change words or respond to instructions in the script. Review every recording and disclose that the voice is AI-generated when sharing it.
+- Shared links using Fable, Nova or Onyx open with Coral and a notice. Stored links are unchanged.
+
+## Code examples
+
+The code view exports the same `response.create` event as the server. JSON shows the message to send after opening an authenticated [Realtime WebSocket](https://developers.openai.com/api/docs/guides/realtime-websocket). This replaces the old cURL example.
+
+To run a copied example in a trusted local directory, set `OPENAI_API_KEY` in your shell. For Python 3.10+, install `python -m pip install "websockets>=15"`. For Node.js 22, run `npm install ws` and save the example as `speech.mjs`. Each example writes `speech.wav`, overwriting any existing file. Review scripts from shared links before running them.
 
 ## How to run
 

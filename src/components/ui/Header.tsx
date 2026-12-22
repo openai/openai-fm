@@ -35,12 +35,12 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
         <div className="col-span-12 md:col-span-7 xl:col-span-6 order-3 md:order-2">
           <div className="text-balance">
             <div className="text-current/70 mb-3">
-              An interactive demo for developers to try the new text-to-speech
-              model in the OpenAI API.{" "}
+              Try AI-generated voices with the OpenAI Realtime API.
+              Check the recording against your script before sharing.
             </div>
             <a
               className="uppercase hover:text-current/70 transition-colors inline-block"
-              href="https://platform.openai.com/docs/guides/audio"
+              href="https://developers.openai.com/api/docs/guides/realtime"
               target="_blank"
             >
               <span className="flex items-center gap-x-1">

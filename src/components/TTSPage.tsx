@@ -4,6 +4,8 @@ import {
   getRandomLibrarySet,
   getRandomVoice,
   LIBRARY,
+  MAX_INPUT_LENGTH,
+  MAX_PROMPT_LENGTH,
   VOICES,
 } from "../lib/library";
 import { Block } from "./ui/Block";
@@ -12,12 +14,10 @@ import { Footer } from "./ui/Footer";
 import { Header } from "./ui/Header";
 import { DevMode } from "./ui/DevMode";
 
-import { Regenerate, Shuffle, Star } from "./ui/Icons";
+import { Regenerate, Shuffle } from "./ui/Icons";
 import { useBodyScrollable } from "@/hooks/useBodyScrollable";
 import { Button, ButtonLED } from "./ui/Button";
 import { appStore } from "@/lib/store";
-
-const EXPRESSIVE_VOICES = ["ash", "ballad", "coral", "sage", "verse"];
 
 export default function TtsPage({
   shortLinksEnabled,
@@ -40,6 +40,7 @@ export default function TtsPage({
 }
 
 const Board = () => {
+  const previousVoice = appStore.useState((state) => state.previousVoice);
   const voice = appStore.useState((state) => state.voice);
   const input = appStore.useState((state) => state.input);
   const inputDirty = appStore.useState((state) => state.inputDirty);
@@ -81,11 +82,16 @@ const Board = () => {
     <main className="flex-1 flex flex-col gap-x-3 w-full max-w-(--page-max-width) mx-auto">
       <div className="flex flex-row">
         <Block title="Voice">
-          <div className="grid grid-cols-12 gap-3">
+          {previousVoice && (
+            <p role="status" className="pb-3">
+              The shared voice {previousVoice} is unavailable. Using {voice} instead.
+            </p>
+          )}
+          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-11 gap-3">
             {VOICES.map((newVoice) => (
               <div
                 key={newVoice}
-                className="col-span-4 sm:col-span-3 md:col-span-2 xl:col-span-1 relative"
+                className="relative"
               >
                 <Button
                   block
@@ -93,6 +99,7 @@ const Board = () => {
                   onClick={() => {
                     appStore.setState((draft) => {
                       draft.voice = newVoice;
+                      draft.previousVoice = undefined;
                     });
                   }}
                   selected={newVoice === voice}
@@ -105,15 +112,10 @@ const Board = () => {
                   <div className="absolute left-[0.93rem] bottom-[0.93rem]">
                     <ButtonLED />
                   </div>
-                  {EXPRESSIVE_VOICES.includes(newVoice) && (
-                    <div className="absolute right-[13px] bottom-[10.5px]">
-                      <Star className="w-[12px] h-[12px]" />
-                    </div>
-                  )}
                 </Button>
               </div>
             ))}
-            <div className="col-span-4 sm:col-span-3 md:col-span-2 xl:col-span-1">
+            <div className="flex">
               <Button
                 block
                 color="neutral"
@@ -121,6 +123,7 @@ const Board = () => {
                   const randomVoice = getRandomVoice(voice);
                   appStore.setState((draft) => {
                     draft.voice = randomVoice;
+                    draft.previousVoice = undefined;
                   });
                 }}
                 className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 xl:aspect-square max-h-[100px]"
@@ -162,9 +165,10 @@ const Board = () => {
               </Button>
             </div>
             <textarea
-              id="input"
+              id="prompt"
+              aria-label="Vibe"
               rows={8}
-              maxLength={999}
+              maxLength={MAX_PROMPT_LENGTH}
               className="w-full resize-none outline-none focus:outline-none bg-screen p-4 rounded-lg shadow-textarea text-[16px] md:text-[14px]"
               value={prompt}
               onChange={({ target }) => {
@@ -173,16 +177,16 @@ const Board = () => {
                   draft.prompt = target.value;
                 });
               }}
-              required
             />
           </div>
         </Block>
         <Block title="Script">
           <div className="relative flex flex-col h-full w-full">
             <textarea
-              id="prompt"
+              id="input"
+              aria-label="Script"
               rows={8}
-              maxLength={999}
+              maxLength={MAX_INPUT_LENGTH}
               className="w-full h-full min-h-[220px] resize-none outline-none focus:outline-none bg-screen p-4 rounded-lg shadow-textarea text-[16px] md:text-[14px]"
               value={input}
               onChange={({ target }) => {

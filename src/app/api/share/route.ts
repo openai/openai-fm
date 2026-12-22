@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { sql } from "@vercel/postgres";
-import { parseSpeechOptions } from "@/lib/speechOptions";
+import { parseSavedSpeechOptions, parseSpeechOptions } from "@/lib/speechOptions";
 
 export async function POST(req: NextRequest) {
   const options = parseSpeechOptions(await req.json().catch(() => null));
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const { rows } = await sql`SELECT input, prompt, voice FROM shares WHERE id = ${hash};`;
-    const options = parseSpeechOptions(rows[0]);
+    const options = parseSavedSpeechOptions(rows[0]);
     if (!options) {
       return new Response("Not found", { status: 404 });
     }

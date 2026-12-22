@@ -1,4 +1,9 @@
-import { MAX_INPUT_LENGTH, MAX_PROMPT_LENGTH, VOICES } from "./library";
+import {
+  DEFAULT_VOICE,
+  MAX_INPUT_LENGTH,
+  MAX_PROMPT_LENGTH,
+  VOICES,
+} from "./library";
 
 // Check both incoming submissions and records saved by previous app versions.
 export function parseSpeechOptions(value: unknown) {
@@ -26,4 +31,19 @@ export function parseSpeechOptions(value: unknown) {
     prompt: prompt.slice(0, MAX_PROMPT_LENGTH),
     voice,
   };
+}
+
+// Only persisted links may use voices retired with the Speech endpoint.
+export function parseSavedSpeechOptions(value: unknown) {
+  if (
+    value &&
+    typeof value === "object" &&
+    "voice" in value &&
+    typeof value.voice === "string" &&
+    ["fable", "onyx", "nova"].includes(value.voice)
+  ) {
+    const options = parseSpeechOptions({ ...value, voice: DEFAULT_VOICE });
+    return options && { ...options, previousVoice: value.voice };
+  }
+  return parseSpeechOptions(value);
 }

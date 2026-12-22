@@ -2,25 +2,40 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { require as tsRequire } from "tsx/cjs/api";
 
-const { getCodeSnippet } = tsRequire("../src/lib/codeSnippet.ts", import.meta.url);
+const { getCodeSnippet } = tsRequire(
+  "../src/lib/codeSnippet.ts",
+  import.meta.url
+);
+const { readingEvent, REALTIME_URL } = tsRequire(
+  "../src/lib/realtime.ts",
+  import.meta.url
+);
+const { LIBRARY, VOICES } = tsRequire("../src/lib/library.ts", import.meta.url);
 
-// Shared links can carry values that the voice picker would never produce.
-const options = {
-  voice: 'quote" and apostrophe\' and `backtick`\nnext line',
-  input: 'She said "hello"\nC:\\audio\\test 🎙️',
-  prompt: 'Use "quotes" and ${literal} text.\nEnd with "',
-};
-
-test("Python exports each option as a single escaped string", () => {
-  const lines = getCodeSnippet("py", options).split("\n").map((s) => s.trim());
-  assert.ok(lines.includes(`voice=${JSON.stringify(options.voice)},`));
-  assert.ok(lines.includes(`input = ${JSON.stringify(options.input)}`));
-  assert.ok(lines.includes(`instructions = ${JSON.stringify(options.prompt)}`));
+test("the examples and the server send the same event for every preset and literal", () => {
+  for (const options of [
+    ...Object.values(LIBRARY),
+    {
+      voice: "quote\" and apostrophe' and `backtick`\nnext line",
+      input: 'She said "hello"\nC:\\audio\\test 🎙️',
+      prompt: 'Use "quotes" and ${literal} text.\nEnd with "',
+    },
+  ]) {
+    const event = getCodeSnippet("json", options);
+    assert.deepEqual(JSON.parse(event), readingEvent(options));
+    for (const lang of ["js", "py"]) {
+      const code = getCodeSnippet(lang, options);
+      assert.ok(code.includes(REALTIME_URL));
+      assert.ok(code.includes(`request = ${event}`));
+      assert.ok(code.includes("response.output_audio.delta"));
+      assert.ok(code.includes("speech.wav"));
+    }
+  }
 });
 
-test("JavaScript exports each option as a single escaped string", () => {
-  const lines = getCodeSnippet("js", options).split("\n").map((s) => s.trim());
-  assert.ok(lines.includes(`voice: ${JSON.stringify(options.voice)},`));
-  assert.ok(lines.includes(`const input = ${JSON.stringify(options.input)};`));
-  assert.ok(lines.includes(`const instructions = ${JSON.stringify(options.prompt)};`));
+test("all presets fit the generation controls and use Realtime voices", () => {
+  for (const { input, prompt, voice } of Object.values(LIBRARY)) {
+    assert.ok(VOICES.includes(voice), voice);
+    assert.ok(input.length <= 1000 && prompt.length <= 1000);
+  }
 });
