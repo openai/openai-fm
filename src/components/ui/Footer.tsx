@@ -5,7 +5,6 @@ import s from "./Footer.module.css";
 import { CodeCopyButton } from "../CodeCopyButton";
 import PlayButton from "../PlayButton";
 import { useRecording } from "@/hooks/useRecording";
-import { appStore } from "@/lib/store";
 import { ShareButton } from "../ShareButton";
 
 export const FooterWrapper = ({ children }: { children: ReactNode }) => {
@@ -20,13 +19,12 @@ export const FooterWrapper = ({ children }: { children: ReactNode }) => {
 
 interface FooterProps {
   hosted: boolean;
-  devMode: boolean;
+  code?: string;
   shortLinksEnabled: boolean;
 }
 
-export const Footer = ({ hosted, devMode, shortLinksEnabled }: FooterProps) => {
+export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
   const recording = useRecording(hosted);
-  const codeView = appStore.useState((state) => state.codeView);
   const downloadLabel = recording.downloading ? "Cancel" : "Download";
   return (
     <FooterWrapper>
@@ -41,7 +39,7 @@ export const Footer = ({ hosted, devMode, shortLinksEnabled }: FooterProps) => {
         </div>
       )}
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-        {devMode ? <DocsLink /> : (
+        {code !== undefined ? <DocsLink /> : (
           <Button
             color="tertiary"
             onClick={recording.download}
@@ -52,8 +50,8 @@ export const Footer = ({ hosted, devMode, shortLinksEnabled }: FooterProps) => {
             <span className="uppercase hidden md:inline pr-3">{downloadLabel}</span>
           </Button>
         )}
-        {devMode ? (
-          <CodeCopyButton key={codeView} />
+        {code !== undefined ? (
+          <CodeCopyButton key={code} code={code} />
         ) : (
           <ShareButton shortLinksEnabled={shortLinksEnabled} />
         )}

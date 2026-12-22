@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import { getCodeSnippet, languages, type Language } from "../../src/lib/codeSnippet";
+import { snippetSources } from "../../src/lib/snippetSources";
 import { wavHeader } from "../../src/lib/generateAudio";
 
 const silence = Buffer.alloc(3 * 24000 * 2);
@@ -160,36 +162,37 @@ test("a model denial releases both Play and Download for retry", async ({ page }
   expect(attempts).toBe(3);
 });
 
-test("code view reflects the chosen voice and script on a narrow screen", async ({
-  page,
+test("the language picker displays and copies each example on a narrow screen", async ({
+  context, page,
 }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  const options = { voice: "cedar", input: 'Hello "FM"! 🎙️', prompt: "Speak slowly." };
   await page.getByRole("button", { name: "Cedar" }).click();
-  await page.getByLabel("Script").fill("Hello!");
+  await page.getByLabel("Script").fill(options.input);
+  await page.getByLabel("Vibe", { exact: true }).fill(options.prompt);
   await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
   await page.getByRole("switch", { name: "Show code" }).click();
-  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
-  for (const name of ["PY", "TS", "JSON"]) {
-    await page.getByRole("button", { name, exact: true }).click();
-    const code = page.locator(".cm-content");
-    await expect(code).toContainText("response.create");
-    await expect(code).toContainText("cedar");
-    await expect(code).toContainText("Hello!");
-    if (name === "TS") await expect(code).toContainText("node speech.mts");
+  const picker = page.getByRole("combobox", { name: "Code language" });
+  await expect(picker.locator("option")).toHaveText(Object.values(languages));
+  for (const language of Object.keys(languages) as Language[]) {
+    await picker.selectOption(language);
+    const expected = getCodeSnippet(language, options, snippetSources);
+    await expect(page.locator(".cm-content")).toContainText(expected.split("\n")[0]);
+    await page.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth)
-  ).toBeLessThanOrEqual(390);
   await page.getByRole("button", { name: "Back to voice editor" }).press("Enter");
-  await expect(page.getByLabel("Script")).toHaveValue("Hello!");
+  await expect(page.getByLabel("Script")).toHaveValue(options.input);
   await expect(page.getByRole("switch", { name: "Show code" })).not.toBeChecked();
 });
 
 test("Copy reports failure, retries and resets when the snippet changes", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("switch", { name: "Show code" }).click();
-  await expect(page.locator(".cm-content")).toContainText("response.create");
+  await expect(page.locator(".cm-content")).toContainText("from openai import AsyncOpenAI");
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: async () => { throw new Error("denied"); } },
@@ -208,11 +211,11 @@ test("Copy reports failure, retries and resets when the snippet changes", async 
   await copy.click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   await expect(alert).toHaveCount(0);
-  await page.getByRole("button", { name: "TypeScript" }).click();
+  await page.getByRole("combobox", { name: "Code language" }).selectOption("ts");
   await expect(copy).toBeVisible({ timeout: 750 });
   await page.evaluate(() => {
     navigator.clipboard.writeText = async (text) => {
-      if (!text.includes("node speech.mts") || !text.includes("const chunks: Buffer[]")) {
+      if (!text.includes("openai/realtime/websocket") || !text.includes("const chunks: Buffer[]")) {
         throw new Error("expected the TypeScript snippet");
       }
     };

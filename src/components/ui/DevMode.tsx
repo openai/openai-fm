@@ -1,14 +1,20 @@
-import { Block } from "./Block";
-import CodeMirror from "@uiw/react-codemirror";
-import { EditorView } from "@codemirror/view";
-import { python } from "@codemirror/lang-python";
 import { javascript } from "@codemirror/lang-javascript";
-import { createTheme } from "@uiw/codemirror-themes";
+import { python } from "@codemirror/lang-python";
+import { StreamLanguage } from "@codemirror/language";
+import { csharp, java } from "@codemirror/legacy-modes/mode/clike";
+import { go } from "@codemirror/legacy-modes/mode/go";
+import { ruby } from "@codemirror/legacy-modes/mode/ruby";
+import { shell } from "@codemirror/legacy-modes/mode/shell";
+import { EditorView } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import s from "./DevMode.module.css";
-import { appStore } from "@/lib/store";
-import { getCodeSnippet } from "../../lib/codeSnippet";
+import { ChevronDownIcon } from "@radix-ui/react-icons";
+import { createTheme } from "@uiw/codemirror-themes";
+import CodeMirror from "@uiw/react-codemirror";
 import clsx from "clsx";
+import { languages, type Language } from "@/lib/codeSnippet";
+import { appStore } from "@/lib/store";
+import { Block } from "./Block";
+import s from "./DevMode.module.css";
 
 const fmTheme = createTheme({
   theme: "light",
@@ -24,96 +30,77 @@ const fmTheme = createTheme({
     gutterForeground: "transparent",
   },
   styles: [
-    { tag: t.comment, color: "#66666699" },
+    { tag: t.comment, color: "#666666" },
     { tag: t.variableName, color: "#171717" },
-    { tag: [t.string, t.special(t.brace)], color: "#C58041" },
-    { tag: t.number, color: "#C58041" },
-    { tag: t.bool, color: "#C58041" },
-    { tag: t.null, color: "#C58041" },
-    { tag: t.keyword, color: "#F64700" },
-    { tag: t.operator, color: "#aaaaaa" },
-    { tag: t.className, color: "#F64700" },
-    { tag: t.definition(t.typeName), color: "#aaaaaa" },
-    { tag: t.typeName, color: "#aaaaaa" },
+    { tag: [t.string, t.special(t.brace)], color: "#98521b" },
+    { tag: t.number, color: "#98521b" },
+    { tag: t.bool, color: "#98521b" },
+    { tag: t.null, color: "#98521b" },
+    { tag: t.keyword, color: "#bb3700" },
+    { tag: t.operator, color: "#666666" },
+    { tag: t.className, color: "#bb3700" },
+    { tag: t.definition(t.typeName), color: "#666666" },
+    { tag: t.typeName, color: "#666666" },
     { tag: t.angleBracket, color: "#00A67D" },
     { tag: t.tagName, color: "#00A67D" },
     { tag: t.attributeName, color: "#00A67D" },
   ],
 });
 
-export const DevMode: React.FC = () => {
-  const voice = appStore.useState((state) => state.voice);
-  const input = appStore.useState((state) => state.input);
-  const prompt = appStore.useState((state) => state.prompt);
-  const height = "563px";
-  const codeView = appStore.useState((state) => state.codeView);
+const syntax = {
+  py: python(),
+  ts: javascript({ typescript: true }),
+  cs: StreamLanguage.define(csharp),
+  java: StreamLanguage.define(java),
+  go: StreamLanguage.define(go),
+  rb: StreamLanguage.define(ruby),
+  curl: StreamLanguage.define(shell),
+};
 
-  const editorTheme = EditorView.theme({
-    // Only highlight the line if the editor is in a focused state.
-    "&.cm-editor:not(.cm-focused) .cm-activeLine": {
-      backgroundColor: "transparent",
-    },
-    ".cm-content": {
-      paddingTop: "12px",
-      paddingBottom: "12px",
-    },
-    ".cm-line": {
-      paddingLeft: "12px",
-      paddingRight: "12px",
-    },
-  });
+const editorTheme = EditorView.theme({
+  ".cm-content": { padding: "12px 0" },
+  ".cm-line": { padding: "0 12px" },
+});
 
-  const setup = {
-    lineNumbers: false,
-    foldGutter: false, // disables code folding
-    highlightActiveLine: false,
-  };
+export function DevMode({ code }: { code: string }) {
+  const language = appStore.useState((state) => state.codeView);
+  const picker = (
+    <div className="relative">
+      <select
+        aria-label="Code language"
+        value={language}
+        onChange={(event) => appStore.setState({ codeView: event.target.value as Language })}
+        className="cursor-pointer appearance-none rounded-md bg-black/5 py-2 pl-3 pr-8 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-foreground"
+      >
+        {Object.entries(languages).map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <ChevronDownIcon
+        aria-hidden
+        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
+      />
+    </div>
+  );
 
   return (
     <main className="flex-1 flex flex-col gap-3 w-full max-w-(--page-max-width) mx-auto">
-      <Block
-        value={codeView}
-        onChange={(nextCodeView) => {
-          appStore.setState({ codeView: nextCodeView });
-        }}
-        title="Code snippet"
-        tabs={[
-          { id: "py", labelMobile: "PY", labelDesktop: "Python" },
-          { id: "ts", labelMobile: "TS", labelDesktop: "TypeScript" },
-          { id: "json", labelMobile: "JSON", labelDesktop: "JSON" },
-        ]}
-      >
-        <div id="py" className={clsx(s.Container, "bg-screen")}>
+      <Block title="Code snippet" action={picker}>
+        <div className={clsx(s.Container, "bg-screen")}>
           <CodeMirror
-            value={getCodeSnippet("py", { input, prompt, voice })}
+            key={language}
+            value={code}
             editable={false}
-            height={height}
-            extensions={[python(), editorTheme]}
-            basicSetup={setup}
-            theme={fmTheme}
-          />
-        </div>
-        <div id="ts" className={clsx(s.Container, "bg-screen")}>
-          <CodeMirror
-            value={getCodeSnippet("ts", { input, prompt, voice })}
-            editable={false}
-            height={height}
-            extensions={[javascript({ typescript: true }), editorTheme]}
-            basicSetup={setup}
-            theme={fmTheme}
-          />
-        </div>
-        <div id="json" className={clsx(s.Container, "bg-screen")}>
-          <CodeMirror
-            value={getCodeSnippet("json", { input, prompt, voice })}
-            editable={false}
-            height={height}
-            extensions={[editorTheme]}
-            basicSetup={setup}
+            readOnly
+            height="var(--editor-height)"
+            extensions={[syntax[language], EditorView.lineWrapping, editorTheme]}
+            basicSetup={{ lineNumbers: false, foldGutter: false, highlightActiveLine: false }}
             theme={fmTheme}
           />
         </div>
       </Block>
     </main>
   );
-};
+}

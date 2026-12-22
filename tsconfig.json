@@ -33,6 +33,7 @@
   },
   "include": [
     "next-env.d.ts",
+    "examples/*.mts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
