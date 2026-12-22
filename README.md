@@ -50,8 +50,16 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
    POSTGRES_URL="postgresql://username:password@host-pooler.example.com/database_name?sslmode=require"
    ```
 
+   Run this SQL once in the database specified by `POSTGRES_URL`. The app
+   reads and writes this table but does not create it.
+
    ```sql
-   CREATE TABLE IF NOT EXISTS shares (id uuid PRIMARY KEY, input text, prompt text, voice text);
+   CREATE TABLE IF NOT EXISTS shares (
+       id uuid PRIMARY KEY,
+       input text NOT NULL,
+       prompt text NOT NULL,
+       voice text NOT NULL
+   );
    ```
 
 ## Local checks
