@@ -1,8 +1,16 @@
 import { neon } from "@neondatabase/serverless";
+import { hostedEnabled } from "@/hosted/policy";
+import { sameOrigin } from "@/hosted/request";
 import { parseSavedSpeechOptions, parseSpeechOptions } from "@/lib/speechOptions";
 import { readSpeechBody } from "../readSpeechBody";
 
 export async function POST(req: Request) {
+  if (hostedEnabled()) {
+    if (!sameOrigin(req)) return new Response(null, { status: 403 });
+    if (req.headers.get("content-type")?.split(";")[0] !== "application/json") {
+      return new Response(null, { status: 415 });
+    }
+  }
   const data = await readSpeechBody(req)
     .then((body) => body && JSON.parse(body))
     .catch(() => null);
