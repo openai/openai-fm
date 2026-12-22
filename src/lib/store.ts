@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
+import type { Language } from "./codeSnippet.ts";
 import type { LibraryEntry } from "./types.ts";
 import { loadShare } from "./share.ts";
 import {
@@ -14,7 +15,7 @@ export interface AppState {
   input: string;
   inputDirty: boolean;
   prompt: string;
-  codeView: string;
+  codeView: Language;
   selectedEntry: LibraryEntry | null;
   librarySet: LibraryEntry[];
 }

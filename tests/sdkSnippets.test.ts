@@ -1,33 +1,115 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
-import { getCodeSnippet } from "../src/lib/codeSnippet.ts";
-import { readingEvent, REALTIME_URL } from "../src/lib/realtime.ts";
-import { LIBRARY, VOICES } from "../src/lib/library.ts";
+import { promisify } from "node:util";
+import { WebSocketServer } from "ws";
 
-test("the examples and the server send the same event for every preset and literal", () => {
-  for (const options of [
-    ...Object.values(LIBRARY),
-    {
-      voice: "quote\" and apostrophe' and `backtick`\nnext line",
-      input: 'She said "hello"\nC:\\audio\\test 🎙️',
-      prompt: `Use "quotes" and \${literal} text.\nEnd with "`,
-    },
-  ]) {
-    const event = getCodeSnippet("json", options);
-    assert.deepEqual(JSON.parse(event), readingEvent(options));
-    for (const lang of ["ts", "py"]) {
-      const code = getCodeSnippet(lang, options);
-      assert.ok(code.includes(REALTIME_URL));
-      assert.ok(code.includes(`request = ${event}`));
-      assert.ok(code.includes("response.output_audio.delta"));
-      assert.ok(code.includes("speech.wav"));
-    }
+import { generateAudio, wavHeader } from "../src/lib/generateAudio.ts";
+import { getCodeSnippet } from "../src/lib/codeSnippet.ts";
+import { sample, snippetSources } from "../src/lib/snippetSources.ts";
+import { readingEvent, REALTIME_MODEL } from "../src/lib/realtime.ts";
+
+// Exercise the installed SDK and standalone examples without a key or internet access.
+test("the server and TypeScript example send the same request and write the same WAV", async (t) => {
+  const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+  t.after(() => {
+    for (const client of server.clients) client.terminate();
+    server.close();
+  });
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseURL = `ws://127.0.0.1:${address.port}/v1`;
+  const requests: unknown[] = [];
+  server.on("connection", (socket, request) => {
+    socket.on("message", (data) => {
+      requests.push([request.url, JSON.parse(data.toString())]);
+      for (const delta of ["AQI=", "AwQ="]) {
+        socket.send(JSON.stringify({ type: "response.output_audio.delta", delta }));
+      }
+      socket.send(JSON.stringify({ type: "response.done", response: { status: "completed" } }));
+    });
+    socket.send(JSON.stringify({ type: "session.created" }));
+  });
+
+  const expected = Buffer.concat([wavHeader(4), Buffer.from([1, 2, 3, 4])]);
+  const env: NodeJS.ProcessEnv = {
+    NODE_ENV: "test",
+    OPENAI_BASE_URL: baseURL,
+    OPENAI_API_KEY: "test",
+    HTTPS_PROXY: "http://127.0.0.1:9",
+    NO_PROXY: "*",
+  };
+  const previous = process.env;
+  process.env = env;
+  try {
+    const result = await generateAudio(sample, "test", AbortSignal.timeout(5000));
+    assert.deepEqual(result, expected);
+  } finally {
+    process.env = previous;
   }
+
+  const cwd = await mkdtemp(join(tmpdir(), "fm-example-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  await promisify(execFile)(process.execPath, [
+    "--experimental-strip-types", resolve("examples/speech.mts"),
+  ], { cwd, env, timeout: 10000 });
+  assert.deepEqual(await readFile(join(cwd, "speech.wav")), expected);
+  const request = [`/v1/realtime?model=${REALTIME_MODEL}`, readingEvent(sample)];
+  assert.deepEqual(requests, [request, request]);
 });
 
-test("all presets fit the generation controls and use Realtime voices", () => {
-  for (const { input, prompt, voice } of Object.values(LIBRARY)) {
-    assert.ok(VOICES.includes(voice), voice);
-    assert.ok(input.length <= 1000 && prompt.length <= 1000);
+test("the copied cURL command posts literal form fields and saves the WAV", async (t) => {
+  const cwd = await mkdtemp(join(tmpdir(), "fm-curl-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const wav = Buffer.concat([wavHeader(2), Buffer.from([1, 2])]);
+  const requests: unknown[] = [];
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    requests.push({
+      method: request.method,
+      url: request.url,
+      type: request.headers["content-type"],
+      fields: Object.fromEntries(new URLSearchParams(body)),
+    });
+    response.writeHead(200, { "Content-Type": "audio/wav" });
+    response.end(wav);
+  });
+  server.listen(0, "127.0.0.1");
+  t.after(() => { server.close(); });
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const origin = `http://127.0.0.1:${address.port}`;
+  for (const options of [
+    sample,
+    { input: "@literal + & = 🎤", prompt: "", voice: "cedar" },
+    {
+      input: "a\0b\u001b[201~\r\n'&+",
+      prompt: "Keep \u009b201~ and \u202e intact.",
+      voice: "marin",
+    },
+    {
+      input: "It's $(printf expanded) and `printf expanded`\n'quoted' $HOME",
+      prompt: "Don't change \"quotes\" or C:\\audio.",
+      voice: "alloy",
+    },
+  ]) {
+    const command = getCodeSnippet("curl", options, snippetSources);
+    assert.doesNotMatch(command.replaceAll("\n", ""), /[\p{Cc}\p{Bidi_Control}]/u);
+    await promisify(execFile)("sh", ["-c", command], {
+      cwd, env: { NODE_ENV: "test", PATH: process.env.PATH, HOME: cwd, OPENAI_FM_URL: origin }, timeout: 5000,
+    });
+    assert.deepEqual(requests.splice(0), [{
+      method: "POST", url: "/api/generate",
+      type: "application/x-www-form-urlencoded", fields: options,
+    }]);
+    assert.deepEqual(await readFile(join(cwd, "speech.wav")), wav);
   }
 });

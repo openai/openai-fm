@@ -45,19 +45,22 @@ function reading() {
   const controller = new AbortController();
   const sent: ReturnType<typeof readingEvent>[] = [];
   const socket = new class extends EventEmitter {
-    send(event: string) { sent.push(JSON.parse(event)); }
     terminate() { this.emit("close"); }
-    close() { this.emit("close"); }
   }();
-  const result = generateAudio(options, "mock", controller.signal, () => socket);
+  const rt = Object.assign(new EventEmitter(), {
+    socket,
+    send(event: ReturnType<typeof readingEvent>) { sent.push(event); },
+    close() { socket.emit("close"); },
+  });
+  const result = generateAudio(options, "mock", controller.signal, () => rt);
   socket.emit("open");
-  const message = (event: object) => socket.emit("message", JSON.stringify(event));
+  const message = (event: { type: string; [key: string]: unknown }) => rt.emit(event.type, event);
   const delta = (bytes: number[] | Buffer) => message({
     type: "response.output_audio.delta",
     delta: Buffer.from(bytes).toString("base64"),
   });
   const done = (status: string) => message({ type: "response.done", response: { status } });
-  return { controller, socket, result, sent, message, delta, done };
+  return { controller, rt, socket, result, sent, message, delta, done };
 }
 
 test("one independent reading produces an ordered mono 24 kHz PCM WAV", async () => {
@@ -93,9 +96,9 @@ test("no partial, empty, corrupt or oversized recordings escape", async () => {
     },
     ({ delta }) => delta(Buffer.alloc(4_000_002)),
     ({ message }) => message({ type: "response.output_audio.delta", delta: "QQ?!Q=" }),
-    ({ socket }) => socket.emit("message", "{"),
+    ({ message }) => message({ type: "response.done" }),
     ({ socket }) => socket.emit("close"),
-    ({ socket }) => socket.emit("error", new Error("private")),
+    ({ rt }) => rt.emit("error", new Error("private")),
   ];
   for (const simulate of failures) {
     const request = reading();

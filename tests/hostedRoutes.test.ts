@@ -10,6 +10,7 @@ import { wavHeader } from "../src/lib/generateAudio.ts";
 import { DEFAULT_LIBRARY } from "../src/lib/library.ts";
 
 Object.assign(process.env, {
+  OPENAI_BASE_URL: "https://realtime.invalid/v1",
   FM_HOSTED: "1", FM_HOSTED_KEY: "example", FM_DAILY_LIMIT: "3", FM_WEEKLY_LIMIT: "2",
   OPENAI_API_KEY: "", VERCEL: "1", POSTGRES_URL: "postgres://user:pass@db-pooler.example.invalid/db",
 });

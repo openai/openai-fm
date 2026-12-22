@@ -1,5 +1,12 @@
 .Container {
+  --editor-height: clamp(320px, 100dvh - 260px, 563px);
   overflow: hidden;
   box-shadow: var(--shadow-textarea);
   border-radius: var(--radius-md);
+}
+
+@media (width < 768px) {
+  .Container {
+    --editor-height: clamp(300px, 100dvh - 340px, 563px);
+  }
 }

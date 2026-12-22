@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
-import { getCodeSnippet } from "@/lib/codeSnippet";
 import { copyText } from "@/lib/copyText";
-import { appStore } from "@/lib/store";
 import { Button } from "./ui/Button";
 import { Copy, Check } from "./ui/Icons";
 
-export const CodeCopyButton = () => {
+export const CodeCopyButton = ({ code }: { code: string }) => {
   const [status, setStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
   const copied = status === "copied";
   const label = copied ? "Copied" : "Copy";
@@ -19,8 +17,6 @@ export const CodeCopyButton = () => {
   const handleCopy = async () => {
     if (copied || status === "copying") return;
     setStatus("copying");
-    const { input, prompt, voice, codeView } = appStore.getState();
-    const code = getCodeSnippet(codeView, { input, prompt, voice });
     const success = await copyText(code);
     setStatus(success ? "copied" : "failed");
   };

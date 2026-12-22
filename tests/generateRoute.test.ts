@@ -9,6 +9,8 @@ import { POST } from "../src/app/api/generate/route.ts";
 for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "OPENAI_API_KEY", "POSTGRES_URL"]) {
   delete process.env[key];
 }
+// A developer's ws:// override would bypass the mocked HTTPS transport.
+process.env.OPENAI_BASE_URL = "https://realtime.invalid/v1";
 const options = { input: "Hello", prompt: "", voice: "cedar" };
 function post(body: BodyInit, headers?: HeadersInit) {
   return POST(

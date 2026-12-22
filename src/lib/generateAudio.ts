@@ -1,7 +1,10 @@
 import type { ClientRequest, IncomingMessage } from "node:http";
 import { Agent } from "node:https";
-import WebSocket from "ws";
-import { readingEvent, REALTIME_URL, type SpeechOptions } from "./realtime.ts";
+import OpenAI from "openai";
+import type { OpenAIRealtimeError } from "openai/realtime/index";
+import { OpenAIRealtimeWS } from "openai/realtime/ws";
+import type { ResponseAudioDeltaEvent, ResponseDoneEvent } from "openai/resources/realtime/realtime";
+import { readingEvent, REALTIME_MODEL, type SpeechOptions } from "./realtime.ts";
 
 // Keep a complete WAV below common serverless response limits.
 const MAX_PCM_BYTES = 4_000_000;
@@ -72,13 +75,20 @@ export function realtimeAgent(env: NodeJS.ProcessEnv) {
 }
 
 function connect(apiKey: string) {
-  return new WebSocket(REALTIME_URL, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-    agent: realtimeAgent(process.env),
-    maxPayload: 1024 * 1024,
-    handshakeTimeout: 10_000,
-    perMessageDeflate: false,
-  });
+  const client = new OpenAI({ apiKey });
+  return new OpenAIRealtimeWS(
+    {
+      model: REALTIME_MODEL,
+      options: {
+        // Explicit ws:// endpoints use HTTP and cannot take an HTTPS agent.
+        agent: new URL(client.baseURL).protocol === "ws:" ? undefined : realtimeAgent(process.env),
+        maxPayload: 1024 * 1024,
+        handshakeTimeout: 10_000,
+        perMessageDeflate: false,
+      },
+    },
+    client
+  );
 }
 
 export function wavHeader(size: number) {
@@ -98,23 +108,28 @@ export function wavHeader(size: number) {
   return header;
 }
 
-interface RealtimeSocket {
-  send(event: string): void;
+interface RealtimeConnection {
+  send(event: ReturnType<typeof readingEvent>): void;
   close(): void;
-  terminate(): void;
-  on(event: "open" | "error" | "close", listener: () => void): void;
-  on(event: "message", listener: (data: WebSocket.RawData) => void): void;
-  on(event: "unexpected-response", listener: (request: ClientRequest, response: IncomingMessage) => void): void;
+  on(event: "error", listener: (error: OpenAIRealtimeError) => void): void;
+  on(event: "response.output_audio.delta", listener: (event: ResponseAudioDeltaEvent) => void): void;
+  on(event: "response.done", listener: (event: ResponseDoneEvent) => void): void;
+  socket: {
+    terminate(): void;
+    once(event: "open", listener: () => void): void;
+    on(event: "close", listener: () => void): void;
+    on(event: "unexpected-response", listener: (request: ClientRequest, response: IncomingMessage) => void): void;
+  };
 }
 
 export async function generateAudio(
   options: SpeechOptions,
   apiKey: string,
   signal: AbortSignal,
-  openSocket: (key: string) => RealtimeSocket = connect
+  openConnection: (key: string) => RealtimeConnection = connect
 ) {
   signal.throwIfAborted();
-  const socket = openSocket(apiKey);
+  const rt = openConnection(apiKey);
   return new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -129,59 +144,43 @@ export async function generateAudio(
       signal.removeEventListener("abort", abort);
       if (error) {
         reject(error);
-        socket.terminate();
+        rt.socket.terminate();
       } else {
         resolve(Buffer.concat([wavHeader(size), ...chunks]));
-        socket.close();
+        rt.close();
       }
     }
 
     signal.addEventListener("abort", abort, { once: true });
-    socket.on("error", () => finish(new GenerationError()));
-    socket.on("close", () => finish(new GenerationError()));
-    socket.on("unexpected-response", async (request, response) => {
+    rt.on("error", (error) => finish(realtimeError(error.error?.code)));
+    rt.socket.on("close", () => finish(new GenerationError()));
+    rt.socket.on("unexpected-response", async (request, response) => {
       const error = await handshakeError(response);
       request.destroy();
       finish(error);
     });
-    socket.on("open", () => {
-      socket.send(JSON.stringify(readingEvent(options)));
+    rt.socket.once("open", () => {
+      if (!settled) rt.send(readingEvent(options));
     });
-    socket.on("message", (data) => {
+    rt.on("response.output_audio.delta", ({ delta }) => {
       if (settled) return;
-      try {
-        const event = JSON.parse(data.toString());
-        switch (event.type) {
-          case "response.output_audio.delta": {
-            if (typeof event.delta !== "string" || !event.delta) {
-              throw new GenerationError();
-            }
-            const chunk = Buffer.from(event.delta, "base64");
-            size += chunk.length;
-            if (size > MAX_PCM_BYTES || chunk.toString("base64") !== event.delta) {
-              throw new GenerationError();
-            }
-            chunks.push(chunk);
-            break;
-          }
-          case "error":
-            finish(realtimeError(event.error?.code));
-            break;
-          case "response.done":
-            if (event.response.status === "failed") {
-              finish(realtimeError(event.response.status_details?.error?.code));
-              break;
-            }
-            // audio.done can precede a cancelled or incomplete response.
-            if (event.response.status !== "completed" || !size || size % 2) {
-              throw new GenerationError();
-            }
-            finish();
-            break;
-        }
-      } catch {
-        finish(new GenerationError());
+      if (typeof delta !== "string" || !delta) return finish(new GenerationError());
+      const chunk = Buffer.from(delta, "base64");
+      size += chunk.length;
+      if (size > MAX_PCM_BYTES || chunk.toString("base64") !== delta) {
+        return finish(new GenerationError());
       }
+      chunks.push(chunk);
+    });
+    rt.on("response.done", ({ response }) => {
+      if (response?.status === "failed") {
+        return finish(realtimeError(response.status_details?.error?.code));
+      }
+      // audio.done can precede a cancelled or incomplete response.
+      if (response?.status !== "completed" || !size || size % 2) {
+        return finish(new GenerationError());
+      }
+      finish();
     });
   });
 }

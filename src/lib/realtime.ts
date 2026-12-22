@@ -1,7 +1,10 @@
-const MODEL = "gpt-realtime-2.1-mini";
-export const REALTIME_URL = `wss://api.openai.com/v1/realtime?model=${MODEL}`;
+import type { ResponseCreateEvent } from "openai/resources/realtime/realtime";
+
+export const REALTIME_MODEL = "gpt-realtime-2.1-mini";
+// Keep the canonical URL stable for hosted preset IDs. The SDK opens the connection.
+export const REALTIME_URL = `wss://api.openai.com/v1/realtime?model=${REALTIME_MODEL}`;
 export const MODEL_ACCESS_MESSAGE =
-  `Check that the server's OpenAI project has access to ${MODEL}.`;
+  `Check that the server's OpenAI project has access to ${REALTIME_MODEL}.`;
 
 export interface SpeechOptions {
   input: string;
@@ -30,5 +33,5 @@ export function readingEvent({ input, prompt, voice }: SpeechOptions) {
         { type: "message", role: "user", content: [{ type: "input_text", text: input }] },
       ],
     },
-  };
+  } satisfies ResponseCreateEvent;
 }

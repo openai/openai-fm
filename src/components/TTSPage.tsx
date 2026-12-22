@@ -15,6 +15,7 @@ import { Header } from "./ui/Header";
 import { Regenerate, Shuffle } from "./ui/Icons";
 import { useBodyScrollable } from "@/hooks/useBodyScrollable";
 import { Button, ButtonLED } from "./ui/Button";
+import { getCodeSnippet, type SnippetSources } from "@/lib/codeSnippet";
 import { appStore } from "@/lib/store";
 
 const DevMode = dynamic(() =>
@@ -24,12 +25,17 @@ const DevMode = dynamic(() =>
 export default function TtsPage({
   hosted,
   shortLinksEnabled,
+  snippets,
 }: {
   hosted: boolean;
   shortLinksEnabled: boolean;
+  snippets: SnippetSources;
 }) {
   const [devMode, setDevMode] = useState(false);
   useEffect(() => appStore.initialize(hosted), [hosted]);
+  const code = appStore.useState((state) =>
+    devMode ? getCodeSnippet(state.codeView, state, snippets) : undefined
+  );
   const isScrollable = useBodyScrollable();
 
   return (
@@ -38,8 +44,8 @@ export default function TtsPage({
       className="flex flex-col gap-x-3 min-h-screen px-5 pt-6 pb-32 md:pb-24 selection:bg-primary/20"
     >
       <Header devMode={devMode} setDevMode={setDevMode} />
-      {devMode ? <DevMode /> : <Board />}
-      <Footer hosted={hosted} devMode={devMode} shortLinksEnabled={shortLinksEnabled} />
+      {code !== undefined ? <DevMode code={code} /> : <Board />}
+      <Footer hosted={hosted} code={code} shortLinksEnabled={shortLinksEnabled} />
     </div>
   );
 }

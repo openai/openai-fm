@@ -10,7 +10,7 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 
 ## How it works
 
-- The browser posts a script, voice and optional direction to the local Next.js server. Both text fields accept up to 1,000 UTF-16 code units. Only the server connects to OpenAI over WebSocket. No microphone or database is required.
+- The browser posts a script, voice and optional direction to the local Next.js server. Both text fields accept up to 1,000 UTF-16 code units. The server connects through the official OpenAI Node SDK’s `OpenAIRealtimeWS` client. The SDK uses `ws` for the WebSocket transport. No microphone or database is required.
 - The server requests one reading, waits for a completed response, and returns a mono 24 kHz WAV. Playback starts after generation. The server stops after 60 seconds or 4 MB of PCM audio. Try a shorter script if a recording fails.
 - Play and Download reuse one recording in the current tab. Editing the script, voice or direction discards it. Cancelling Play or Download leaves the other action running. Cancelling both stops the request. A cancelled request can still incur charges.
 - Realtime is conversational and may change words or respond to instructions in the script. Review every recording and disclose that the voice is AI-generated when sharing it.
@@ -18,9 +18,9 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 
 ## Code examples
 
-The code view exports the same `response.create` event as the server. JSON shows the message to send after opening an authenticated [Realtime WebSocket](https://developers.openai.com/api/docs/guides/realtime-websocket). This replaces the old cURL example.
+In code view, pick Python, TypeScript, C# (.NET), Java, Go, or Ruby to use an official OpenAI SDK. Choose cURL to call the running OpenAI.fm server’s `/api/generate` endpoint. The server handles the Realtime connection and keeps the API key. Each example writes `speech.wav`.
 
-To run a copied example in a trusted local directory, set `OPENAI_API_KEY` in your shell. For Python 3.10+, install `python -m pip install "websockets>=15"`. For TypeScript, install `ws` with `npm install ws`, save the example as `speech.mts` and run `node speech.mts` with Node.js 26. For editor type checking, install `npm install -D @types/node @types/ws`. Each example writes `speech.wav`, overwriting any existing file. Review scripts from shared links before running them.
+The editor and Copy button use the same [runnable source files](examples/README.md). The app inserts the selected voice, script, and direction using the server’s request builder. See the [setup commands and SDK references](examples/README.md) to run or verify each example.
 
 ## How to run
 
@@ -41,6 +41,8 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
    ```
 
 3. To generate audio, export `OPENAI_API_KEY` in your shell or add it to an ignored `.env.local` file in the project root. See [.env.example](.env.example). Restart the server after changing environment variables.
+
+   The Node SDK honors `OPENAI_BASE_URL`. Leave it unset to connect directly to OpenAI. Only set it for a trusted Realtime endpoint that can receive your API key and scripts.
 
 4. Start the local server and open [http://localhost:3000](http://localhost:3000).
 
