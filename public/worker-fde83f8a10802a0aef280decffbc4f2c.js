@@ -10,6 +10,12 @@ self.addEventListener("fetch", (event) => {
   /** @type {Request} */
   const request = event.request;
   if (request.method === "GET" && request.url.includes("/api/generate")) {
+    // A new generation cannot resume an interrupted stream at a byte offset.
+    const range = request.headers.get("range");
+    if (range && !/^bytes=0-\d*$/i.test(range)) {
+      event.respondWith(new Response(null, { status: 416 }));
+      return;
+    }
     const originalUrl = request.url;
     const url = new URL(request.url);
 

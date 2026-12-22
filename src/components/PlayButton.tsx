@@ -61,6 +61,7 @@ export default function PlayButton() {
     // toggle off if already playing
     if (audioRef.current) {
       if (isPlaying) {
+        URL.revokeObjectURL(audioRef.current.src);
         audioRef.current.pause();
         setIsPlaying(false);
         setAudioLoaded(false);
@@ -83,7 +84,6 @@ export default function PlayButton() {
       url.searchParams.append("voice", voice);
       url.searchParams.append("generation", crypto.randomUUID());
       const audioUrl = url.toString();
-      appStore.setState({ latestAudioUrl: audioUrl });
 
       // reset any old sampler
       if (amplitudeIntervalRef.current !== null) {
@@ -96,11 +96,12 @@ export default function PlayButton() {
       audioRef.current = audio;
 
       // for non‑iOS/Safari, hook up WebAudio analyzer
-      if (!useStaticAnimation) {
-        if (!audioContextRef.current) {
-          audioContextRef.current = new AudioContext();
-        }
-        const ctx = audioContextRef.current;
+      if (!useStaticAnimation && typeof AudioContext !== "undefined") {
+        audioContextRef.current ??= new AudioContext();
+      }
+      const ctx = audioContextRef.current;
+      const analyse = ctx?.state === "running";
+      if (analyse) {
         const source = ctx.createMediaElementSource(audio);
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 256;
@@ -110,7 +111,7 @@ export default function PlayButton() {
       }
 
       const sample = () => {
-        if (useStaticAnimation) {
+        if (!analyse) {
           setAmplitudeLevels(generateRandomAmplitudes());
           return;
         }
@@ -124,14 +125,15 @@ export default function PlayButton() {
         setAmplitudeLevels((prev) => [...prev.slice(1), amp]);
       };
 
-      audio.onerror = () => {
-        setAudioLoading(false);
-        setAudioLoaded(false);
-        setIsPlaying(false);
+      const fail = () => {
+        if (audioRef.current !== audio) return;
+        clearSampling();
+        appStore.setState({ latestAudioUrl: null });
         alert("Error generating audio");
       };
 
       audio.onplay = () => {
+        if (audioRef.current !== audio) return;
         amplitudeIntervalRef.current = window.setInterval(sample, 100);
         setIsPlaying(true);
         setAudioLoaded(true);
@@ -139,6 +141,10 @@ export default function PlayButton() {
       };
 
       const clearSampling = () => {
+        if (audioRef.current !== audio) return;
+        URL.revokeObjectURL(audio.src);
+        setAudioLoading(false);
+        setAudioLoaded(false);
         audioRef.current = null;
         if (amplitudeIntervalRef.current !== null) {
           clearInterval(amplitudeIntervalRef.current);
@@ -147,12 +153,29 @@ export default function PlayButton() {
         setIsPlaying(false);
       };
 
-      audio.onpause = clearSampling;
+      audio.onerror = fail;
+      audio.onpause = () => (audio.error ? fail() : clearSampling());
       audio.onended = clearSampling;
-      audio.autoplay = true;
-      audio.src = audioUrl;
+      if (navigator.serviceWorker?.controller) {
+        appStore.setState({ latestAudioUrl: audioUrl });
+        audio.src = audioUrl;
+      } else {
+        // Without a worker, a long script can exceed the server's URL limit.
+        const response = await fetch(url.pathname, {
+          method: "POST",
+          body: url.searchParams,
+        });
+        if (!response.ok) return fail();
+        const blob = await response.blob();
+        if (!blob.size || !blob.type.startsWith("audio/")) return fail();
+        audio.src = URL.createObjectURL(blob);
+      }
+      await audio.play().catch(fail);
     } catch (err) {
       console.error("Error generating speech:", err);
+      audioRef.current = null;
+      appStore.setState({ latestAudioUrl: null });
+      alert("Error generating audio");
       setAudioLoading(false);
       setAudioLoaded(false);
       setIsPlaying(false);
