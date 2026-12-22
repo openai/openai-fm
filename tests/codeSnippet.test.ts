@@ -36,11 +36,13 @@ for (const language of Object.keys(languages) as Language[]) {
         prompt: `Use \`quotes\`, """ and \${literal} #{literal} $&.\nJSON\nEnd with "\u2028\ufeff`,
       },
       { voice: "a\\b\nc", input: "Hello?", prompt: "" },
+      { voice: "marin", input: "a\0b\u001b[201~", prompt: "A\u009b\u202eB" },
     ]) {
       const event = readingEvent(options);
       const code = getCodeSnippet(language, options, snippetSources);
       assert.ok(code.startsWith(before) && code.endsWith(after));
       let literal = code.slice(before.length, code.length - after.length);
+      assert.doesNotMatch(literal.replaceAll("\n", ""), /[\p{Cc}\p{Bidi_Control}]/u);
       if (language === "java") literal = literal.replaceAll("\\\\", "\\");
       if (language === "go") assert.ok(!literal.includes("`"));
       if (language === "rb") assert.doesNotMatch(literal, /^JSON$/m);

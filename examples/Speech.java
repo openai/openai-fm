@@ -63,7 +63,8 @@ public class Speech {
                     audio.write(Base64.getDecoder().decode(event.asResponseOutputAudioDelta().delta()));
                 } else if (event.isResponseDone()) {
                     var status = event.asResponseDone().response().status();
-                    if (status.filter(RealtimeResponse.Status.COMPLETED::equals).isEmpty() || audio.size() == 0) {
+                    if (status.filter(RealtimeResponse.Status.COMPLETED::equals).isEmpty()
+                            || audio.size() == 0 || audio.size() % 2 != 0) {
                         throw new IllegalStateException("No complete recording");
                     }
                     break;

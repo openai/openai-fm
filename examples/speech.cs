@@ -54,7 +54,8 @@ await foreach (var update in session.ReceiveUpdatesAsync(timeout.Token))
         audio.Write(chunk.Delta);
     if (update is RealtimeServerUpdateResponseDone done)
     {
-        if (done.Response.Status != RealtimeResponseStatus.Completed || audio.Length == 0)
+        if (done.Response.Status != RealtimeResponseStatus.Completed ||
+            audio.Length == 0 || audio.Length % 2 != 0)
             throw new InvalidOperationException("No complete recording");
 
         using var wav = new BinaryWriter(File.Create("speech.wav"));

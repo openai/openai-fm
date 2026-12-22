@@ -84,7 +84,7 @@ func generate() error {
 		case realtime.RealtimeErrorEvent:
 			return errors.New("Realtime API error")
 		case realtime.ResponseDoneEvent:
-			if update.Response.Status != "completed" || len(audio) == 0 {
+			if update.Response.Status != "completed" || len(audio) == 0 || len(audio)%2 != 0 {
 				return errors.New("no complete recording")
 			}
 			return writeWAV(audio)

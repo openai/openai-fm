@@ -4,6 +4,8 @@ These are the files shown in OpenAI.fm. Each one requests a single reading of â€
 
 ## Run one example
 
+Turn on [code view](../public/code-view.png) and choose a language from the dropdown. Copy the code to use your current script, voice and direction.
+
 Save the selected file in an empty directory. Set `OPENAI_API_KEY` in your shell for the SDK examples or on the server for cURL. Each run makes a billable API request and overwrites `speech.wav`. Review the script and voice direction before running a shared example.
 
 | Source | Setup | Run |

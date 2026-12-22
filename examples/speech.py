@@ -47,7 +47,7 @@ async def generate():
                 elif event.type == "error":
                     raise RuntimeError(event.error.message)
                 elif event.type == "response.done":
-                    if event.response.status != "completed" or not audio:
+                    if event.response.status != "completed" or not audio or len(audio) % 2:
                         raise RuntimeError("No complete recording")
                     return audio
     raise RuntimeError("Connection closed before recording finished")

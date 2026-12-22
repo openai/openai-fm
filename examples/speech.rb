@@ -54,7 +54,7 @@ Timeout.timeout(60) do
     end
   end
 end
-raise "No complete recording" unless completed && !audio.empty?
+raise "No complete recording" unless completed && !audio.empty? && audio.bytesize.even?
 
 # Mono 16-bit PCM at 24 kHz, with a little-endian WAV header.
 header = ["RIFF", 36 + audio.bytesize, "WAVEfmt ", 16, 1, 1, 24_000,

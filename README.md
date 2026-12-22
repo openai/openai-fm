@@ -42,6 +42,8 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
 
 3. To generate audio, export `OPENAI_API_KEY` in your shell or add it to an ignored `.env.local` file in the project root. See [.env.example](.env.example). Restart the server after changing environment variables.
 
+   The Node SDK honors `OPENAI_BASE_URL`. Leave it unset to connect directly to OpenAI. Only set it for a trusted Realtime endpoint that can receive your API key and scripts.
+
 4. Start the local server and open [http://localhost:3000](http://localhost:3000).
 
    ```bash

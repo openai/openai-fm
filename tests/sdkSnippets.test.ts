@@ -85,12 +85,18 @@ test("the copied cURL command posts literal form fields and saves the WAV", asyn
     sample,
     { input: "@literal + & = 🎤", prompt: "", voice: "cedar" },
     {
+      input: "a\0b\u001b[201~\r\n'&+",
+      prompt: "Keep \u009b201~ and \u202e intact.",
+      voice: "marin",
+    },
+    {
       input: "It's $(printf expanded) and `printf expanded`\n'quoted' $HOME",
       prompt: "Don't change \"quotes\" or C:\\audio.",
       voice: "alloy",
     },
   ]) {
     const command = getCodeSnippet("curl", options, snippetSources);
+    assert.doesNotMatch(command.replaceAll("\n", ""), /[\p{Cc}\p{Bidi_Control}]/u);
     await promisify(execFile)("sh", ["-c", command], {
       cwd, env: { NODE_ENV: "test", PATH: process.env.PATH, HOME: cwd, OPENAI_FM_URL: origin }, timeout: 5000,
     });

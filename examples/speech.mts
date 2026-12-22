@@ -53,7 +53,7 @@ rt.socket.addEventListener("close", () => {
 try {
   const { response } = await done.promise;
   const audio = Buffer.concat(chunks);
-  if (response.status !== "completed" || !audio.length) {
+  if (response.status !== "completed" || !audio.length || audio.length % 2) {
     throw new Error("No complete recording");
   }
   writeWav(audio);
