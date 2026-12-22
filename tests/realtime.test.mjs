@@ -68,6 +68,29 @@ test("no partial, empty, corrupt or oversized recordings escape", async () => {
   }
 });
 
+test("Realtime errors and failed readings classify codes without returning partial audio", async () => {
+  for (const [code, status] of [
+    ["model_not_found", 404],
+    ["rate_limit_exceeded", 429],
+    ["other", 502],
+  ]) {
+    const error = { code, message: "private" };
+    for (const event of [
+      { type: "error", error },
+      { type: "response.done", response: { status: "failed", status_details: { error } } },
+    ]) {
+      const { delta, message, result } = reading();
+      delta([1, 2]);
+      message(event);
+      await assert.rejects(result, {
+        status,
+        code: code === "model_not_found" ? code : undefined,
+        message: "Audio generation failed",
+      });
+    }
+  }
+});
+
 test("rate limits, caller abort and deadline all close the connection", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const rate = reading();

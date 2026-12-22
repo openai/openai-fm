@@ -5,6 +5,7 @@ import test from "node:test";
 import vm from "node:vm";
 import React from "react";
 import { act, create } from "react-test-renderer";
+import { require as tsRequire } from "tsx/cjs/api";
 import ts from "typescript";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,6 +34,7 @@ for (const failure of [
     const context = {
       exports,
       require: (name) => {
+        if (name === "@/lib/realtime") return tsRequire("../src/lib/realtime.ts", import.meta.url);
         if (name === "@/lib/store") {
           return {
             appStore: {

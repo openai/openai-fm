@@ -1,4 +1,5 @@
 import { generateAudio, GenerationError } from "@/lib/generateAudio";
+import { MODEL_ACCESS_MESSAGE } from "@/lib/realtime";
 import { parseSpeechOptions } from "@/lib/speechOptions";
 
 export const runtime = "nodejs";
@@ -61,6 +62,12 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    if (error instanceof GenerationError && error.code === "model_not_found") {
+      return new Response(MODEL_ACCESS_MESSAGE, {
+        status: error.status,
+        headers: { "X-Generation-Error": error.code },
+      });
+    }
     const status = error instanceof GenerationError ? error.status : 502;
     return new Response("Audio generation failed", { status });
   }

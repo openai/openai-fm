@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import https from "node:https";
+import { Readable } from "node:stream";
 import { test } from "node:test";
 import { require as tsRequire } from "tsx/cjs/api";
 
@@ -45,5 +48,39 @@ test("valid requests reach the missing-key check without contacting OpenAI", asy
     const res = await post(new URLSearchParams(input));
     assert.equal(res.status, 503);
     assert.equal(await res.text(), "Audio generation is not configured");
+  }
+});
+
+test("only explicit model denials get access guidance on a rejected handshake", async (t) => {
+  // Let ws handle the upgrade request but replace the network transport.
+  let response;
+  t.mock.method(https, "request", () => {
+    const request = new EventEmitter();
+    request.end = () => queueMicrotask(() => request.emit("response", response));
+    request.setHeader = request.abort = request.destroy = () => {};
+    return request;
+  });
+  process.env.OPENAI_API_KEY = "mock";
+  t.after(() => { delete process.env.OPENAI_API_KEY; });
+  const denial = JSON.stringify({ error: { code: "model_not_found", message: "private" } });
+  for (const [statusCode, body, status, code = null] of [
+    [403, denial, 403, "model_not_found"],
+    [404, denial, 404, "model_not_found"],
+    [403, '{"error":{"code":"other"}}', 403],
+    [404, "<html>private</html>", 404],
+    [403, " ".repeat(32_000) + denial, 403],
+    [429, denial, 429],
+    [500, denial, 502],
+  ]) {
+    response = Readable.from([Buffer.from(body.slice(0, 8)), Buffer.from(body.slice(8))]);
+    response.statusCode = statusCode;
+    response.headers = {};
+    const res = await post(new URLSearchParams(options));
+    assert.equal(res.status, status);
+    assert.equal(res.headers.get("X-Generation-Error"), code);
+    const text = await res.text();
+    assert.doesNotMatch(text, /private/);
+    if (code) assert.match(text, /access to gpt-realtime-2\.1-mini/);
+    else assert.equal(text, "Audio generation failed");
   }
 });

@@ -103,6 +103,43 @@ test("cancel and retry leave the player usable", async ({ page }) => {
   await expect(page.locator("footer").getByRole("alert")).toHaveCount(0);
 });
 
+test("a model denial releases both Play and Download for retry", async ({ page }) => {
+  let attempts = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/generate", async (route) => {
+    if (++attempts === 1) {
+      await pending;
+      return route.fulfill({
+        status: 403,
+        headers: { "X-Generation-Error": "model_not_found" },
+        body: "private",
+      });
+    }
+    if (attempts === 2) return route.fulfill({ status: 403, body: "private" });
+    await route.fulfill(audio);
+  });
+  await page.goto("/");
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  const download = page.getByRole("button", { name: "Download", exact: true });
+  const alert = page.locator("footer").getByRole("alert");
+  await play.click();
+  await download.click();
+  await expect(page.getByRole("button", { name: "Cancel download" })).toBeVisible();
+  release();
+  await expect(alert).toContainText("access to gpt-realtime-2.1-mini");
+  await expect(alert).not.toContainText("private");
+  await expect(play).toBeEnabled();
+  await download.click();
+  await expect(alert).toContainText("Audio unavailable");
+  await play.click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  expect(attempts).toBe(3);
+});
+
 test("code view reflects the chosen voice and script on a narrow screen", async ({
   page,
 }) => {
