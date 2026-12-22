@@ -12,7 +12,6 @@ export const ShareButton = ({
   shortLinksEnabled: boolean;
 }) => {
   const [pending, setPending] = useState(false);
-  const [open, setOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const handleShare = async ({ currentTarget }: MouseEvent) => {
     setPending(true);
@@ -24,7 +23,6 @@ export const ShareButton = ({
       if (!currentTarget.isConnected) return;
       const url = `${window.location.origin}${window.location.pathname}#${hash}`;
       setShareUrl(url);
-      setOpen(true);
       await copyText(url);
     } finally {
       setPending(false);
@@ -33,13 +31,15 @@ export const ShareButton = ({
 
   return (
     <>
-      <Button color="secondary" disabled={pending} onClick={handleShare}>
+      <Button color="secondary" aria-label="Share" disabled={pending} onClick={handleShare}>
         <span className="flex gap-2 items-center justify-center">
           <Share />
           <span className="uppercase hidden md:inline pr-3">Share</span>
         </span>
       </Button>
-      <ShareDialog shareUrl={shareUrl} open={open} onOpenChange={setOpen} />
+      {shareUrl && (
+        <ShareDialog shareUrl={shareUrl} onClose={() => setShareUrl(null)} />
+      )}
     </>
   );
 };

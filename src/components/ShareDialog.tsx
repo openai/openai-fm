@@ -1,59 +1,68 @@
-import * as React from "react";
-import { Dialog } from "radix-ui";
+import { useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Cross2Icon } from "@radix-ui/react-icons";
 import { copyText } from "../lib/copyText";
 
-const DialogDemo = ({
+export default function ShareDialog({
   shareUrl,
-  open,
-  onOpenChange,
+  onClose,
 }: {
-  shareUrl: string | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) => (
-  <Dialog.Root onOpenChange={onOpenChange} open={open}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 bg-black/30 data-[state=open]:animate-overlayShow" />
-      <Dialog.Content className="fixed bg-white left-1/2 top-1/2 max-h-[85vh] w-[90vw] max-w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-md bg-gray1 p-[25px] shadow-[var(--shadow-6)] focus:outline-none data-[state=open]:animate-contentShow">
-        <Dialog.Title className="m-0 text-[17px] font-medium text-mauve12">
-          Share Link
-        </Dialog.Title>
-        <Dialog.Description className="mb-5 mt-2.5 text-[15px] leading-normal text-mauve11">
-          Copy the link below to share with others.
-        </Dialog.Description>
-        <fieldset className="mb-[15px] flex items-center gap-5">
+  shareUrl: string;
+  onClose: () => void;
+}) {
+  const link = useRef<HTMLInputElement>(null);
+  const [failed, setFailed] = useState(false);
+
+  const handleCopy = async () => {
+    // Keep the fallback textarea inside the dialog's focus trap.
+    const container = link.current?.parentElement ?? document.body;
+    const copied = await copyText(shareUrl, container);
+    if (!link.current) return;
+    if (copied) return onClose();
+    setFailed(true);
+    link.current.focus();
+    link.current.select();
+  };
+
+  return (
+    <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-30 bg-black/30" />
+        <Dialog.Content className="fixed z-40 left-1/2 top-1/2 max-h-[85vh] w-[90vw] max-w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-md bg-white p-[25px] shadow-lg focus:outline-none">
+          <Dialog.Title className="text-[17px] font-medium">Share Link</Dialog.Title>
+          <Dialog.Description className="mb-5 mt-2.5 text-[15px] leading-normal">
+            Copy the link below to share with others.
+          </Dialog.Description>
           <input
-            className="inline-flex h-[35px] w-full flex-1 items-center justify-center rounded px-2.5 text-[15px] leading-none text-violet11 shadow-[0_0_0_1px] shadow-violet7 outline-none focus:shadow-[0_0_0_2px] focus:shadow-violet8"
-            id="name"
-            defaultValue={shareUrl ?? ""}
+            ref={link}
+            className="h-[35px] w-full rounded border border-black/20 px-2.5 text-[15px]"
+            aria-label="Share link"
+            readOnly
+            value={shareUrl}
+            onFocus={(event) => event.currentTarget.select()}
           />
-        </fieldset>
-        <div className="mt-[25px] flex justify-end">
-          <Dialog.Close asChild>
+          {failed && (
+            <p role="alert" className="mt-3 text-sm">
+              Copy failed. Copy the selected link manually.
+            </p>
+          )}
+          <div className="mt-[25px] flex justify-end">
             <button
-              className="cursor-pointer inline-flex h-[35px] items-center justify-center rounded bg-green4 px-[15px] font-medium leading-none text-green11 outline-none outline-offset-1 hover:bg-green5 focus-visible:outline-2 focus-visible:outline-green6 select-none"
-              onClick={() => {
-                if (shareUrl) {
-                  copyText(shareUrl);
-                }
-              }}
+              type="button"
+              className="h-[35px] cursor-pointer rounded px-[15px] text-[15px] font-medium hover:bg-black/5"
+              onClick={handleCopy}
             >
               Copy
             </button>
-          </Dialog.Close>
-        </div>
-        <Dialog.Close asChild>
-          <button
-            className="cursor-pointer absolute right-2.5 top-2.5 inline-flex size-[25px] appearance-none items-center justify-center rounded-full text-violet11 bg-gray3 hover:bg-violet4 focus:shadow-[0_0_0_2px] focus:shadow-violet7 focus:outline-none"
+          </div>
+          <Dialog.Close
             aria-label="Close"
+            className="absolute right-2.5 top-2.5 flex size-[25px] cursor-pointer items-center justify-center rounded-full hover:bg-black/5"
           >
             <Cross2Icon />
-          </button>
-        </Dialog.Close>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
-);
-
-export default DialogDemo;
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

@@ -1,28 +1,15 @@
 import { generateAudio, GenerationError } from "@/lib/generateAudio";
 import { MODEL_ACCESS_MESSAGE } from "@/lib/realtime";
 import { parseSpeechOptions } from "@/lib/speechOptions";
+import { readSpeechBody } from "../readSpeechBody";
 
 export const runtime = "nodejs";
 export const maxDuration = 65;
 
-// Two 1,000-character strings can expand to 18 KB when URL encoded.
 async function readOptions(request: Request) {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > 24_000) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-
-  const data = new URLSearchParams(Buffer.concat(chunks).toString("utf8"));
+  const body = await readSpeechBody(request);
+  if (!body) return null;
+  const data = new URLSearchParams(body);
   const options = parseSpeechOptions(Object.fromEntries(data));
   if (
     !options?.input.trim() ||

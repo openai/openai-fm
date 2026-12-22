@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Switch } from "radix-ui";
+import * as Switch from "@radix-ui/react-switch";
 import s from "./Switcher.module.css";
 import { useAudioClip } from "@/hooks/useAudioClip";
 import { Code } from "./Icons";
@@ -22,6 +22,7 @@ export const Switcher = ({ checked, onChange, id }: SwitcherProps) => {
       </label>
       <Switch.Root
         id={id}
+        aria-label="Show code"
         className={s.Track}
         checked={checked}
         onCheckedChange={(nextChecked) => {

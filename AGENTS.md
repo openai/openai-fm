@@ -8,7 +8,7 @@
 - `public`: Static assets including `screenshot.jpg`. Add new static files here.
 
 ## Build, Test, and Development Commands
-- Use Node.js 22 to match CI. Run `npm ci` to install the locked dependencies.
+- Use Node.js 26 to match CI. Run `nvm use` if using nvm, then `npm ci` to install the locked dependencies.
 - `npm run dev` starts the Turbopack dev server at `http://localhost:3000`.
 - `npm run build` produces a production build.
 - `npm run start` serves the production build.

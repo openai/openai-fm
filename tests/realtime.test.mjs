@@ -1,11 +1,43 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { get } from "node:https";
+import { createServer } from "node:net";
 import { test } from "node:test";
 import { require as tsRequire } from "tsx/cjs/api";
 
-const { generateAudio } = tsRequire("../src/lib/generateAudio.ts", import.meta.url);
+const { generateAudio, realtimeAgent } = tsRequire("../src/lib/generateAudio.ts", import.meta.url);
 const { readingEvent } = tsRequire("../src/lib/realtime.ts", import.meta.url);
 const options = { input: "Hello?", prompt: "Slowly", voice: "marin" };
+
+test("Realtime tunnels HTTPS through the configured proxy and respects NO_PROXY", async (t) => {
+  // Use the same loopback listener as the proxy and the destination. A tunnel
+  // starts with CONNECT, while a direct connection starts with a TLS handshake.
+  const packets = [];
+  const server = createServer((socket) => {
+    socket.once("data", (packet) => {
+      packets.push(packet);
+      socket.end();
+    });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const host = `127.0.0.1:${server.address().port}`;
+  const proxy = `http://${host}`;
+  const probe = (env) => new Promise((resolve) => {
+    // The listener disconnects after the first packet in both cases.
+    get(`https://${host}/`, { agent: realtimeAgent(env) }).on("error", resolve);
+  });
+  await probe({ HTTPS_PROXY: proxy });
+  await probe({ ALL_PROXY: proxy });
+  await probe({ npm_config_https_proxy: proxy, NO_PROXY: "localhost 127.0.0.1" });
+  assert.equal(packets.length, 3);
+  for (const packet of packets.slice(0, 2)) {
+    assert.ok(packet.toString().startsWith(`CONNECT ${host} HTTP/`));
+  }
+  assert.equal(packets[2][0], 0x16);
+  assert.equal(realtimeAgent({}), undefined);
+  assert.throws(() => realtimeAgent({ HTTPS_PROXY: "socks://localhost" }), /Unsupported/);
+});
 
 function reading() {
   const controller = new AbortController();

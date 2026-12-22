@@ -20,11 +20,11 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 
 The code view exports the same `response.create` event as the server. JSON shows the message to send after opening an authenticated [Realtime WebSocket](https://developers.openai.com/api/docs/guides/realtime-websocket). This replaces the old cURL example.
 
-To run a copied example in a trusted local directory, set `OPENAI_API_KEY` in your shell. For Python 3.10+, install `python -m pip install "websockets>=15"`. For Node.js 22, run `npm install ws` and save the example as `speech.mjs`. Each example writes `speech.wav`, overwriting any existing file. Review scripts from shared links before running them.
+To run a copied example in a trusted local directory, set `OPENAI_API_KEY` in your shell. For Python 3.10+, install `python -m pip install "websockets>=15"`. For Node.js 26, run `npm install ws` and save the example as `speech.mjs`. Each example writes `speech.wav`, overwriting any existing file. Review scripts from shared links before running them.
 
 ## How to run
 
-Use Node.js 22 and npm. You can explore voices, edit presets, and view code without credentials.
+This app requires Node.js 26.x and npm. If you use nvm, run `nvm install` in the repository to install and select the version in `.nvmrc`. You can explore voices, edit presets, and view code without credentials.
 Play and Download require a server-side [OpenAI API key](https://platform.openai.com/api-keys) with access to the model and incur API usage.
 
 1. Clone the repository and enter the project directory.
@@ -57,8 +57,9 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
    For shorter links, set `POSTGRES_URL` in `.env.local` to
    [Neon's pooled connection string](https://neon.com/docs/connect/connection-pooling#how-to-use-connection-pooling)
    (look for `-pooler` in the hostname) and restart the server.
-   The app uses `@vercel/postgres` to send SQL over HTTP, so other providers
-   must support Neon's HTTP API as well as connection pooling.
+   The app uses `@neondatabase/serverless` to send SQL over HTTP. Other providers
+   must support Neon's HTTP API. Existing Neon short links use the same table
+   and `POSTGRES_URL` setting.
 
    Run this SQL once in the database specified by `POSTGRES_URL`. The app
    reads and writes this table but does not create it.
@@ -93,11 +94,11 @@ JetBrains Mono is served locally through Fontsource under the [SIL Open Font Lic
 
 ## Continuous integration and delivery
 
-[GitHub Actions](.github/workflows/ci.yml) checks every pull request, pushes to `main` and manual runs on Linux x64 with Node.js 22. After install, lint, type checking and unit tests, it installs Chromium and runs `npm run package`. This command builds a Next.js standalone server, includes browser assets and runs the Playwright tests against a fresh extraction. To reproduce this step on Linux, use a clean checkout with Bash, tar, sha256sum and Chromium installed through Playwright. Run it in place of `npm run build` and `npm run test:e2e` above.
+[GitHub Actions](.github/workflows/ci.yml) checks every pull request, pushes to `main` and manual runs on Linux x64 with Node.js 26. It runs `npm audit --audit-level=high` after installation. After lint, type checking and unit tests, it installs Chromium and runs `npm run package`. This command builds a Next.js standalone server, includes browser assets and runs the Playwright tests against a fresh extraction. To reproduce this step on Linux, use a clean checkout with Bash, tar, sha256sum and Chromium installed through Playwright. Run it in place of `npm run build` and `npm run test:e2e` above.
 
 A successful push to `main` saves an archive and SHA-256 checksum in GitHub Actions for 14 days. The artifact name includes the commit SHA and run attempt. Pull requests and manual checks skip upload. The workflow has read-only repository permissions and no deployment credentials. Hosting and promotion are separate operator decisions.
 
-To try a trusted build, download the artifact for the desired commit, unzip it and run these commands from the extracted directory on Linux x64 with Node.js 22.
+To try a trusted build, download the artifact for the desired commit, unzip it and run these commands from the extracted directory on Linux x64 with Node.js 26.
 
 ```bash
 sha256sum -c openai-fm.tar.gz.sha256

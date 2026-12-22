@@ -1,5 +1,6 @@
 "use client";
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import {
   getRandomLibrarySet,
   getRandomVoice,
@@ -10,14 +11,15 @@ import {
 } from "../lib/library";
 import { Block } from "./ui/Block";
 import { Footer } from "./ui/Footer";
-
 import { Header } from "./ui/Header";
-import { DevMode } from "./ui/DevMode";
-
 import { Regenerate, Shuffle } from "./ui/Icons";
 import { useBodyScrollable } from "@/hooks/useBodyScrollable";
 import { Button, ButtonLED } from "./ui/Button";
 import { appStore } from "@/lib/store";
+
+const DevMode = dynamic(() =>
+  import("./ui/DevMode").then((mod) => mod.DevMode)
+);
 
 export default function TtsPage({
   shortLinksEnabled,
@@ -200,7 +202,8 @@ const Board = () => {
               }}
             />
             {inputDirty && (
-              <span
+              <button
+                type="button"
                 className="absolute bottom-[-27px] sm:bottom-3 left-4 z-10 cursor-pointer uppercase hover:text-current/70 transition-colors"
                 onClick={() => {
                   appStore.setState((draft) => {
@@ -210,7 +213,7 @@ const Board = () => {
                 }}
               >
                 Reset
-              </span>
+              </button>
             )}
             <span className="absolute bottom-3 right-4 z-10 opacity-30 hidden sm:block">
               {input.length}

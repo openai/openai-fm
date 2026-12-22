@@ -14,7 +14,10 @@ test("production server runs without API or database credentials", async ({
   const share = await request.get(`/api/share?hash=${crypto.randomUUID()}`);
   expect(share.status()).toBe(404);
   expect((await request.get("/pressed.wav")).ok()).toBe(true);
-  await page.goto("/");
+  const response = await page.goto("/");
+  const csp = response?.headers()["content-security-policy"];
+  expect(csp).toContain("script-src 'self'");
+  expect(csp).not.toContain("'unsafe-eval'");
   await expect(page.getByLabel("Script")).toBeVisible();
   await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
   await page.getByRole("button", { name: "Play" }).click();
@@ -147,7 +150,9 @@ test("code view reflects the chosen voice and script on a narrow screen", async 
   await page.goto("/");
   await page.getByRole("button", { name: "Cedar" }).click();
   await page.getByLabel("Script").fill("Hello!");
-  await page.getByRole("switch").click();
+  await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
+  await page.getByRole("switch", { name: "Show code" }).click();
+  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
   for (const name of ["PY", "JS", "JSON"]) {
     await page.getByRole("button", { name, exact: true }).click();
     const code = page.locator(".cm-content");
@@ -158,6 +163,70 @@ test("code view reflects the chosen voice and script on a narrow screen", async 
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth)
   ).toBeLessThanOrEqual(390);
+});
+
+test("Copy reports failure, retries and resets when the snippet changes", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("switch", { name: "Show code" }).click();
+  await expect(page.locator(".cm-content")).toContainText("response.create");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async () => { throw new Error("denied"); } },
+    });
+    document.execCommand = () => false;
+  });
+  const copy = page.getByRole("button", { name: "Copy", exact: true });
+  const alert = page.locator("footer").getByRole("alert");
+  await copy.click();
+  await expect(alert).toContainText("Copy failed");
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => {
+      if (!text.includes("response.create")) throw new Error("missing snippet");
+    };
+  });
+  await copy.click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await page.getByRole("button", { name: "JavaScript" }).click();
+  await expect(copy).toBeVisible({ timeout: 750 });
+  await copy.click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+});
+
+test("Share keeps the link available when copying fails", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async () => { throw new Error("denied"); } },
+    });
+    document.execCommand = () => false;
+  });
+  await page.getByRole("button", { name: "Share" }).click();
+  const dialog = page.getByRole("dialog");
+  const link = dialog.getByRole("textbox", { name: "Share link" });
+  const url = await link.inputValue();
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Copy failed");
+  await expect(link).toBeFocused();
+  expect(await link.evaluate((el: HTMLInputElement) =>
+    el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0)
+  )).toBe(url);
+  await page.evaluate((url) => {
+    navigator.clipboard.writeText = async (text) => {
+      if (text !== url) throw new Error("wrong link");
+    };
+  }, url);
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("Reset restores the preset script from the keyboard", async ({ page }) => {
+  await page.goto("/");
+  const script = page.getByLabel("Script");
+  const original = await script.inputValue();
+  await script.fill("Changed");
+  await page.getByRole("button", { name: "Reset" }).press("Enter");
+  await expect(script).toHaveValue(original);
 });
 
 test("Share without storage keeps the script in the URL fragment", async ({ page }) => {
