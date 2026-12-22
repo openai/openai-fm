@@ -62,6 +62,11 @@ const editorTheme = EditorView.theme({
   ".cm-line": { padding: "0 12px" },
 });
 
+const editorAttributes = EditorView.contentAttributes.of({
+  tabindex: "0",
+  "aria-label": "Code snippet",
+});
+
 export function DevMode({ code }: { code: string }) {
   const language = appStore.useState((state) => state.codeView);
   const picker = (
@@ -94,8 +99,9 @@ export function DevMode({ code }: { code: string }) {
             value={code}
             editable={false}
             readOnly
+            indentWithTab={false}
             height="var(--editor-height)"
-            extensions={[syntax[language], EditorView.lineWrapping, editorTheme]}
+            extensions={[syntax[language], EditorView.lineWrapping, editorTheme, editorAttributes]}
             basicSetup={{ lineNumbers: false, foldGutter: false, highlightActiveLine: false }}
             theme={fmTheme}
           />

@@ -205,6 +205,21 @@ test("the language picker displays and copies each example on a narrow screen", 
   await expect(page.getByRole("switch", { name: "Show code" })).not.toBeChecked();
 });
 
+test("keyboard users can scroll a long example and tab out", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("switch", { name: "Show code" }).click();
+  const picker = page.getByRole("combobox", { name: "Code language" });
+  await picker.selectOption("go");
+  await expect(page.locator(".cm-content")).toContainText("package main");
+  await picker.press("Tab");
+  const editor = page.getByRole("textbox", { name: "Code snippet" });
+  await expect(editor).toBeFocused();
+  await editor.press("PageDown");
+  await expect.poll(() => page.locator(".cm-scroller").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await editor.press("Tab");
+  await expect(editor).not.toBeFocused();
+});
+
 test("Copy reports failure, retries and resets when the snippet changes", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("switch", { name: "Show code" }).click();
