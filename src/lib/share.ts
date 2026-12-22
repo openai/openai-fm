@@ -4,8 +4,13 @@ import type { LibraryEntry } from "./types";
 type Share = Pick<LibraryEntry, "input" | "prompt" | "voice">;
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export async function createShareHash({ input, prompt, voice }: Share): Promise<string> {
+export async function createShareHash(
+  { input, prompt, voice }: Share,
+  shortLinksEnabled: boolean
+): Promise<string> {
   const params = { input, prompt, voice };
+  if (!shortLinksEnabled) return new URLSearchParams(params).toString();
+
   try {
     const res = await fetch("/api/share", {
       method: "POST",

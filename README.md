@@ -42,8 +42,9 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
 
 5. **(Optional) Enable short share links**
 
-   Without database storage, Share includes the script, vibe, and voice after
-   `#` in the URL. Anyone with the link can read them.
+   Without database storage, Share builds a link in the browser without
+   sending the script to the server. The script, vibe, and voice follow `#`
+   in the URL. Anyone with the link can read them.
 
    For shorter links, set `POSTGRES_URL` in `.env.local` to
    [Neon's pooled connection string](https://neon.com/docs/connect/connection-pooling#how-to-use-connection-pooling)
