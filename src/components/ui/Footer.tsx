@@ -17,12 +17,21 @@ export const FooterWrapper = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const Footer = ({ devMode }: { devMode: boolean }) => {
+interface FooterProps {
+  devMode: boolean;
+  shortLinksEnabled: boolean;
+}
+
+export const Footer = ({ devMode, shortLinksEnabled }: FooterProps) => {
   return (
     <FooterWrapper>
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
         {devMode ? <DocsLink /> : <DownloadButton />}
-        {devMode ? <CodeCopyButton /> : <ShareButton />}
+        {devMode ? (
+          <CodeCopyButton />
+        ) : (
+          <ShareButton shortLinksEnabled={shortLinksEnabled} />
+        )}
         <div className="flex col-span-1 sm:col-span-2">
           <PlayButton />
         </div>

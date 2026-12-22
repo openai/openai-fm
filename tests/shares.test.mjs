@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { require as tsRequire } from "tsx/cjs/api";
 
+// Never use a developer’s database in the no-storage tests.
+delete process.env.POSTGRES_URL;
+
 const { parseSpeechOptions } = tsRequire(
   "../src/lib/speechOptions.ts",
   import.meta.url
@@ -38,4 +41,11 @@ test("missing or malformed share IDs never trigger a database lookup", async () 
   for (const suffix of ["", "?hash=", "?hash=not-a-uuid"]) {
     assert.equal((await GET(new Request(url + suffix))).status, 404);
   }
+});
+
+test("without storage, valid requests use the short-link fallback responses", async () => {
+  const write = new Request(url, { method: "POST", body: JSON.stringify(options) });
+  const read = new Request(`${url}?hash=${crypto.randomUUID()}`);
+  assert.equal((await POST(write)).status, 204);
+  assert.equal((await GET(read)).status, 404);
 });

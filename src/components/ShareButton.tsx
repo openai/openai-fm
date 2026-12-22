@@ -6,14 +6,21 @@ import { Share } from "./ui/Icons";
 import { Button } from "./ui/Button";
 import ShareDialog from "./ShareDialog";
 
-export const ShareButton = () => {
+export const ShareButton = ({
+  shortLinksEnabled,
+}: {
+  shortLinksEnabled: boolean;
+}) => {
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const handleShare = async ({ currentTarget }: MouseEvent) => {
     setPending(true);
     try {
-      const hash = await createShareHash(appStore.getState());
+      const hash = await createShareHash(
+        appStore.getState(),
+        shortLinksEnabled
+      );
       if (!currentTarget.isConnected) return;
       const url = `${window.location.origin}${window.location.pathname}#${hash}`;
       setShareUrl(url);

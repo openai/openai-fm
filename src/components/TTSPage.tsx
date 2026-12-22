@@ -20,7 +20,11 @@ import BrowserNotSupported from "./ui/BrowserNotSupported";
 
 const EXPRESSIVE_VOICES = ["ash", "ballad", "coral", "sage", "verse"];
 
-export default function TtsPage() {
+export default function TtsPage({
+  shortLinksEnabled,
+}: {
+  shortLinksEnabled: boolean;
+}) {
   const [devMode, setDevMode] = useState(false);
   const isScrollable = useBodyScrollable();
 
@@ -31,7 +35,7 @@ export default function TtsPage() {
     >
       <Header devMode={devMode} setDevMode={setDevMode} />
       {devMode ? <DevMode /> : <Board />}
-      <Footer devMode={devMode} />
+      <Footer devMode={devMode} shortLinksEnabled={shortLinksEnabled} />
     </div>
   );
 }

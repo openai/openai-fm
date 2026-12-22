@@ -1,11 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 
-const DynamicComponentWithNoSSR = dynamic(
+export default dynamic(
   () => import("@/components/TTSPage"),
   { ssr: false }
 );
-
-export default function ClientDynamicTTS() {
-  return <DynamicComponentWithNoSSR />;
-}

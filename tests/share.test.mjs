@@ -19,6 +19,15 @@ function client(fetch) {
   return exports;
 }
 
+test("without storage, Share creates a local fragment without sending the script", async (t) => {
+  const fetch = t.mock.fn();
+  const { createShareHash, loadShare } = client(fetch);
+  const hash = await createShareHash({ ...params, latestAudioUrl: "private" }, false);
+  assert.equal(hash, new URLSearchParams(params).toString());
+  assert.deepEqual({ ...(await loadShare(hash)) }, params);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 for (const [reason, reply] of Object.entries({
   "server error": () => new Response(null, { status: 500 }),
   "no database": () => new Response(null, { status: 204 }),
@@ -28,7 +37,7 @@ for (const [reason, reply] of Object.entries({
   test(`${reason} gives a link that opens without a lookup`, async (t) => {
     const fetch = t.mock.fn(reply);
     const { createShareHash, loadShare } = client(fetch);
-    const hash = await createShareHash({ ...params, latestAudioUrl: "private" });
+    const hash = await createShareHash({ ...params, latestAudioUrl: "private" }, true);
     assert.equal(hash, new URLSearchParams(params).toString());
     assert.deepEqual({ ...(await loadShare(hash)) }, params);
     assert.equal(fetch.mock.callCount(), 1);
@@ -39,7 +48,7 @@ test("stored links round-trip through the existing share endpoint", async (t) =>
   const id = "8f393d00-c869-446a-b41c-67cdc9449982";
   const fetch = t.mock.fn((_, options) => Response.json(options ? { id } : params));
   const { createShareHash, loadShare } = client(fetch);
-  assert.equal(await createShareHash(params), id);
+  assert.equal(await createShareHash(params, true), id);
   assert.deepEqual({ ...(await loadShare(id)) }, params);
   const [post, get] = fetch.mock.calls;
   assert.equal(post.arguments[0], "/api/share");
