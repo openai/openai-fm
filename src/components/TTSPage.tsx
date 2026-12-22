@@ -16,7 +16,6 @@ import { Regenerate, Shuffle, Star } from "./ui/Icons";
 import { useBodyScrollable } from "@/hooks/useBodyScrollable";
 import { Button, ButtonLED } from "./ui/Button";
 import { appStore } from "@/lib/store";
-import BrowserNotSupported from "./ui/BrowserNotSupported";
 
 const EXPRESSIVE_VOICES = ["ash", "ballad", "coral", "sage", "verse"];
 
@@ -47,9 +46,6 @@ const Board = () => {
   const prompt = appStore.useState((state) => state.prompt);
   const selectedEntry = appStore.useState((state) => state.selectedEntry);
   const librarySet = appStore.useState((state) => state.librarySet);
-  const browserNotSupported = appStore.useState(
-    () => !("serviceWorker" in navigator)
-  );
 
   const handleRefreshLibrarySet = () => {
     const nextSet = getRandomLibrarySet();
@@ -64,7 +60,6 @@ const Board = () => {
 
       draft.prompt = nextSet[0].prompt;
       draft.selectedEntry = nextSet[0];
-      draft.latestAudioUrl = null;
     });
   };
 
@@ -79,18 +74,11 @@ const Board = () => {
 
       draft.prompt = entry.prompt;
       draft.selectedEntry = entry;
-      draft.latestAudioUrl = null;
     });
   };
 
   return (
     <main className="flex-1 flex flex-col gap-x-3 w-full max-w-(--page-max-width) mx-auto">
-      {browserNotSupported && (
-        <BrowserNotSupported
-          open={browserNotSupported}
-          onOpenChange={() => {}}
-        />
-      )}
       <div className="flex flex-row">
         <Block title="Voice">
           <div className="grid grid-cols-12 gap-3">
@@ -105,7 +93,6 @@ const Board = () => {
                   onClick={() => {
                     appStore.setState((draft) => {
                       draft.voice = newVoice;
-                      draft.latestAudioUrl = null;
                     });
                   }}
                   selected={newVoice === voice}
@@ -134,7 +121,6 @@ const Board = () => {
                   const randomVoice = getRandomVoice(voice);
                   appStore.setState((draft) => {
                     draft.voice = randomVoice;
-                    draft.latestAudioUrl = null;
                   });
                 }}
                 className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 xl:aspect-square max-h-[100px]"
@@ -185,7 +171,6 @@ const Board = () => {
                 appStore.setState((draft) => {
                   draft.selectedEntry = null;
                   draft.prompt = target.value;
-                  draft.latestAudioUrl = null;
                 });
               }}
               required
@@ -207,7 +192,6 @@ const Board = () => {
                   draft.inputDirty =
                     !!nextValue && selectedEntry?.input !== nextValue;
                   draft.input = nextValue;
-                  draft.latestAudioUrl = null;
                 });
               }}
             />
@@ -218,7 +202,6 @@ const Board = () => {
                   appStore.setState((draft) => {
                     draft.inputDirty = false;
                     draft.input = selectedEntry?.input ?? input;
-                    draft.latestAudioUrl = null;
                   });
                 }}
               >
