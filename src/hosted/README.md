@@ -1,0 +1,31 @@
+# Running a hosted demo
+
+Local examples only need `OPENAI_API_KEY`. Hosted mode is for a shared, metered deployment behind Vercel. Configure the project firewall, bot protection and provider spend controls separately. Restrict deployments and origins so clients cannot supply their own [forwarded IP header](https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for). Validate that header at the actual ingress before serving traffic. Never set `VERCEL=1` on an untrusted self-hosted listener.
+
+## Configure a protected deployment
+
+1. Require reviewed source and passing checks. Keep production credentials out of forks, untrusted previews, pull request jobs, browser code and artifacts. Use a separate key and database for staging.
+2. Install [usage.sql](usage.sql) as the database owner and create the [shares table](../../README.md#how-to-run). The application role needs schema usage, function execution, select/insert/update on the counters and select/insert on shares. Existing counter and share rows are preserved. Verify grants as the runtime role. Apply a retention policy for expired counters. Treat hashed IPs as sensitive.
+3. Remove `OPENAI_API_KEY` from the hosted environment. Set all four server variables below plus a pooled Neon `POSTGRES_URL`. Storage alone still works for short links in the sample.
+
+| Setting | Purpose |
+| --- | --- |
+| `FM_HOSTED` | Set to `1` behind verified Vercel ingress. |
+| `FM_HOSTED_KEY` | A dedicated restricted key with access to the Realtime model. |
+| `FM_DAILY_LIMIT` | Maximum generations per IP per UTC day. |
+| `FM_WEEKLY_LIMIT` | Maximum downloads per IP per week starting Monday at midnight UTC. |
+
+Use positive integers up to nine digits. Incomplete or conflicting settings disable new generation. With a sample key, even blank hosted variables must be unset. Failed reservations return 503. A denied allowance returns 429 with `Retry-After`. Both counters are reserved together for an initial download. Once admitted, failed or cancelled attempts can still count. Reusing an audio blob requires a separate download reservation. The allowance meters UI exports. Playback itself delivers audio to the client.
+
+## Bundle reviewed presets
+
+Run `node scripts/verify-hosted.ts --list` for the filenames corresponding to current readings. Place previously approved Marin recordings under `hosted-presets/` in the build directory, outside the public assets. Supply them through a trusted build step. They are ignored by Git. The expected format is the app’s canonical 24 kHz, 16-bit mono PCM WAV, with up to 4 MB of samples. Validate the contents by listening before release. Run `node scripts/verify-hosted.ts --local` to check all files before building. A changed model or reading event changes the filenames.
+
+A missing or invalid preset follows the metered generation path. Cached plays skip generation charges. All UI downloads still count. Custom audio stays in process memory for reuse by the same IP and exact reading for up to 15 minutes, subject to eviction (64 entries or 32 MiB). Concurrent misses can each consume quota. Shared networks share limits.
+
+## Verify and roll back
+
+- Run `bash scripts/test-usage.sh` with local PostgreSQL 16 tools. The script creates a disposable socket-only cluster. Run `npm run package` on Linux with Chromium installed to exercise both UI modes without credentials.
+- Protect and rate-limit `/api/generate`, `/api/download`, `/api/share` and `/api/hosted-check` at ingress. Test denial and storage failure with isolated staging resources. Verify that [disconnects](https://vercel.com/docs/functions/functions-api-reference#cancel-requests) during admission and generation abort the underlying requests. Confirm generation, download and both share formats. Check logs for outcomes and elapsed time. Never log script text, IPs, raw errors or credentials.
+- On a staged build with Vercel system variables enabled, run `node scripts/verify-hosted.ts https://your-host.example "$EXPECTED_GIT_SHA"` from a trusted runner with the same verified asset pack. Use the exact HTTPS origin without a trailing slash. The read-only probe checks the Git revision and a fixed preset digest. It cannot call the provider or exercise quotas. Verify the deployed role separately with an authorized download reservation and a disposable identity before promotion.
+- Repeat after promotion. Monitor availability, reservation errors, denials, cache hits, provider failures, latency and spend. On unexpected behavior close paid generation at ingress first. Restore a known-good immutable deployment with working controls. Leave stored links and quota rows in place.
