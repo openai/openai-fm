@@ -48,6 +48,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Test hosted quotas on isolated PostgreSQL
+        run: bash scripts/test-usage.sh
+
       - name: Install Chromium
         run: npx playwright install --with-deps --only-shell chromium
 
