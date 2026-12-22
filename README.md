@@ -43,12 +43,13 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
 5. **(Optional) Enable short share links**
 
    Without database storage, Share includes the script, vibe, and voice after
-   `#` in the URL. Anyone with the link can read them. For shorter links, set
-   a pooled `POSTGRES_URL` in `.env` and create the `shares` table.
+   `#` in the URL. Anyone with the link can read them.
 
-   ```bash
-   POSTGRES_URL="postgresql://username:password@host-pooler.example.com/database_name?sslmode=require"
-   ```
+   For shorter links, set `POSTGRES_URL` in `.env.local` to
+   [Neon's pooled connection string](https://neon.com/docs/connect/connection-pooling#how-to-use-connection-pooling)
+   (look for `-pooler` in the hostname) and restart the server.
+   The app uses `@vercel/postgres` to send SQL over HTTP, so other providers
+   must support Neon's HTTP API as well as connection pooling.
 
    Run this SQL once in the database specified by `POSTGRES_URL`. The app
    reads and writes this table but does not create it.
