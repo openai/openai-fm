@@ -38,7 +38,13 @@ test("the server and TypeScript example send the same request and write the same
   });
 
   const expected = Buffer.concat([wavHeader(4), Buffer.from([1, 2, 3, 4])]);
-  const env = { NODE_ENV: "test" as const, OPENAI_BASE_URL: baseURL, OPENAI_API_KEY: "test", NO_PROXY: "*" };
+  const env: NodeJS.ProcessEnv = {
+    NODE_ENV: "test",
+    OPENAI_BASE_URL: baseURL,
+    OPENAI_API_KEY: "test",
+    HTTPS_PROXY: "http://127.0.0.1:9",
+    NO_PROXY: "*",
+  };
   const previous = process.env;
   process.env = env;
   try {

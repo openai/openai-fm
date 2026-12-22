@@ -80,7 +80,8 @@ function connect(apiKey: string) {
     {
       model: REALTIME_MODEL,
       options: {
-        agent: realtimeAgent(process.env),
+        // Explicit ws:// endpoints use HTTP and cannot take an HTTPS agent.
+        agent: new URL(client.baseURL).protocol === "ws:" ? undefined : realtimeAgent(process.env),
         maxPayload: 1024 * 1024,
         handshakeTimeout: 10_000,
         perMessageDeflate: false,
