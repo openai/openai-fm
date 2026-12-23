@@ -1,4 +1,5 @@
 "use client";
+import { isLocale, locales } from "@/lib/messages";
 import { appStore, useMessages } from "@/lib/store";
 import { useAudioClip } from "@/hooks/useAudioClip";
 import { Switcher } from "./Switcher";
@@ -57,11 +58,14 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
             <select
               aria-label={t.language}
               value={locale}
-              onChange={(event) => appStore.setLocale(event.target.value === "ja" ? "ja" : "en")}
+              onChange={({ target }) => {
+                if (isLocale(target.value)) appStore.setLocale(target.value);
+              }}
               className="cursor-pointer rounded-md bg-black/5 py-2 px-1 sm:px-2 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-foreground"
             >
-              <option lang="en" value="en">English</option>
-              <option lang="ja" value="ja">日本語</option>
+              {Object.entries(locales).map(([id, { name }]) => (
+                <option key={id} lang={id} value={id}>{name}</option>
+              ))}
             </select>
             <Switcher
               checked={devMode}

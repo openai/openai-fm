@@ -18,9 +18,9 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 
 ## Display language
 
-Choose English or 日本語 in the header. English is the default. The browser remembers your selection when local storage is available. Changing languages switches untouched examples between English and Japanese. Edited scripts and directions, shared readings, and the programming language in code view stay as they are.
+Choose English, 日本語, 简体中文, 한국어, हिन्दी, Français or Español in the header. English is the default. The browser remembers your selection when local storage is available. Changing languages switches untouched examples to the selected language. Edited scripts and directions, shared readings, and the programming language in code view stay as they are.
 
-Japanese examples use the same Realtime API as custom scripts. They count toward hosted generation limits on a cache miss. The reviewed English recordings are unchanged.
+Localized examples use the same Realtime API as custom scripts. They count toward hosted generation limits on a cache miss. The reviewed English recordings are unchanged.
 
 ## Code examples
 

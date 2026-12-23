@@ -1,0 +1,196 @@
+import { REALTIME_MODEL } from "../realtime.ts";
+
+export const messages = {
+  audio: {
+    generation: "Ce réseau a atteint la limite quotidienne de générations audio de la démo.",
+    download: "Ce réseau a atteint la limite hebdomadaire de téléchargements de la démo.",
+    unavailable: "La démo est momentanément indisponible. Réessayez plus tard.",
+    model: `Vérifiez que le projet OpenAI du serveur a accès à ${REALTIME_MODEL}.`,
+    invalid: "Vérifiez la voix, le texte et le style, puis réessayez.",
+    busy: "Trop de requêtes. Patientez un instant avant de réessayer.",
+    key: "Configurez une clé API OpenAI valide sur le serveur, puis redémarrez-le.",
+    timeout: "La génération a pris trop de temps. Essayez un texte plus court.",
+    failed: "Audio indisponible. Réessayez ou raccourcissez le texte.",
+    blocked: "Lecture bloquée. Appuyez à nouveau sur « Lire » pour écouter l’enregistrement.",
+    downloadFailed: "Téléchargement impossible. Réessayez.",
+  },
+  language: "Langue d’affichage",
+  back: "Retour à l’éditeur vocal",
+  intro: "Essayez les voix générées par IA avec l’API Realtime d’OpenAI. Avant de partager l’enregistrement, vérifiez qu’il correspond au texte.",
+  start: "Commencer à développer",
+  showCode: "Afficher le code",
+  voice: "Voix",
+  randomVoice: "Choisir une voix au hasard",
+  vibe: "Style",
+  refresh: "Proposer d’autres styles",
+  script: "Texte",
+  reset: "Réinitialiser",
+  play: "Lire",
+  stop: "Arrêter",
+  cancel: "Annuler",
+  download: "Télécharger",
+  cancelDownload: "Annuler le téléchargement",
+  docs: "Guide",
+  build: "Développer avec l’API Realtime",
+  share: "Partager",
+  shareTitle: "Partager le lien",
+  shareLink: "Lien de partage",
+  shareDescription: "Copiez le lien ci-dessous pour le partager.",
+  linkFailed: "Échec de la copie. Copiez manuellement le lien sélectionné.",
+  close: "Fermer",
+  codeLanguage: "Langage de programmation",
+  snippet: "Exemple de code",
+  copy: "Copier",
+  copied: "Copié",
+  codeFailed: "Échec de la copie. Sélectionnez le code ci-dessus et copiez-le manuellement.",
+  voiceFallback: (previous: string, current: string) =>
+    `La voix partagée « ${previous} » est indisponible. La voix « ${current} » la remplace.`,
+};
+
+export const presets = {
+  Calm: {
+    label: "Calme",
+    input: "Je comprends que cette annulation bouleverse vos projets. Je vais chercher tout de suite un autre vol. Avez-vous votre numéro de réservation sous la main ?",
+    prompt: "Gardez une voix posée et rassurante. Appuyez sur « tout de suite » et marquez une pause avant la question.",
+  },
+  Dramatic: {
+    label: "Suspense",
+    input: "Le brouillard avait englouti la ville. Derrière elle, l’inspectrice Harper entendit des pas. Elle se retourna. Personne. Et pourtant, les pas se rapprochaient.",
+    prompt: "Partez dans le grave, accélérez à l’approche des pas, puis murmurez la dernière phrase.",
+  },
+  "Fitness Instructor": {
+    label: "Coach sportif",
+    input: "Allez, on relâche les épaules et on marche sur place ! Gauche, droite, gauche, droite. Parfait ! Maintenant, on balance les bras. Encore quatre fois !",
+    prompt: "Donnez les consignes avec entrain. Gardez un tempo régulier et souriez en encourageant le groupe.",
+  },
+  Sincere: {
+    label: "Sincérité",
+    input: "Découvrir un débit inconnu sur son compte, c’est inquiétant. Veuillez nous excuser pour ce désagrément. Vérifions ensemble la date de l’opération.",
+    prompt: "Présentez des excuses sincères, respirez un instant, puis expliquez la suite avec assurance.",
+  },
+  Sympathetic: {
+    label: "Empathie",
+    input: "En pleine réunion, ces coupures doivent être vraiment pénibles. On va regarder ça ensemble. De quelle couleur est le voyant de votre box ?",
+    prompt: "Accueillez la frustration avec douceur. Posez la question sans presser la personne.",
+  },
+  Serene: {
+    label: "Sérénité",
+    input: "Installez-vous confortablement. Fermez doucement les yeux. Inspirez lentement par le nez. Puis laissez l’air s’échapper par la bouche, tout doucement.",
+    prompt: "Prenez une voix douce et légèrement soufflée. Laissez le temps de respirer entre chaque étape.",
+  },
+  "Sports Coach": {
+    label: "Commentateur",
+    input: "Dix secondes à jouer ! Il franchit la ligne médiane, passe à droite, reprise de volée… Et c’est le but ! Ils prennent l’avantage à la dernière seconde !",
+    prompt: "Montez en intensité à mesure que le jeu s’accélère. Suspendez la voix avant de laisser éclater votre joie.",
+  },
+  "Medieval Knight": {
+    label: "Chevalier",
+    input: "Bienvenue, noble voyageur ! Par-delà cette colline, le pont d’argent mène à la cité du roi. Hâtons-nous avant la tombée de la nuit. Suivez-moi !",
+    prompt: "Faites résonner une voix grave et solennelle. Donnez l’ordre final avec panache.",
+  },
+  "Patient Teacher": {
+    label: "Pédagogue",
+    input: "Aujourd’hui, peignons un ciel. Mouillez bien votre pinceau, puis prenez une toute petite pointe de bleu. Vous voyez ? On dirait le ciel après la pluie.",
+    prompt: "Expliquez avec patience, en laissant le temps de faire chaque geste. Partagez la joie de la découverte.",
+  },
+  Connoisseur: {
+    label: "Guide du musée",
+    input: "Bienvenue au Louvre. Voyez-vous ce mince rayon de lumière, en haut à gauche du tableau ? Suivez-le du regard. Il vous mènera au secret du peintre.",
+    prompt: "Adoptez un ton élégant et complice. Laissez le regard se promener, puis baissez la voix pour la révélation.",
+  },
+  "Emo Teenager": {
+    label: "Ado blasé",
+    input: "Euh… bienvenue à la banque. Faut prendre un ticket, là. Combien de temps ça va prendre ? Oh, à peine un siècle. Enfin, je crois.",
+    prompt: "Étirez les fins de phrase avec un air las. Glissez la dernière remarque sur un ton pince-sans-rire.",
+  },
+  Santa: {
+    label: "Père Noël",
+    input: "Ho ho ho ! Joyeux Noël ! Ici, c’est l’atelier du pôle Nord. Tu entends les grelots ? Les rennes ont déjà hâte de partir !",
+    prompt: "Riez à gorge déployée. Parlez avec la chaleur et la gaieté d’un grand-père qui s’adresse à un enfant.",
+  },
+  "Bedtime Story": {
+    label: "Conte du soir",
+    input: "Il était une fois un petit lapin qui vivait au fond des bois. Un soir, toc toc, on frappa à sa fenêtre. C’était une étoile qui avait perdu son chemin.",
+    prompt: "Lisez à mi-voix, comme au bord du lit. Effleurez le « toc toc » et adoucissez encore la dernière phrase.",
+  },
+  Robot: {
+    label: "Robot",
+    input: "Retour en cours. Article, chaussures de sport. Quantité, une paire. Vérification terminée. Votre étiquette de retour a été envoyée par courriel.",
+    prompt: "Gardez une hauteur et un volume constants. Séparez chaque élément par un silence de même durée.",
+  },
+  Friendly: {
+    label: "Guide amical",
+    input: "En route pour ton café préféré ! À la sortie de la gare, prends à droite, puis à gauche après la boulangerie. Tu vois le store bleu ? C’est là !",
+    prompt: "Parlez comme à un ami qui marche à vos côtés. Articulez les directions et souriez à l’arrivée.",
+  },
+  "Gourmet Chef": {
+    label: "Chef de cuisine",
+    input: "Ce soir, place aux tomates du jardin ! On laisse dorer l’ail dans l’huile d’olive, puis on ajoute les tomates d’un coup. Ah, ce parfum ! Quelques feuilles de basilic, et voilà !",
+    prompt: "Commentez les gestes avec passion. Savourez les noms des ingrédients et laissez échapper un soupir de plaisir.",
+  },
+  "Old-Timey": {
+    label: "Radio rétro",
+    input: "Mesdames et messieurs, bienvenue au grand magasin de l’Internet ! D’un seul clic, le monde entier s’invite chez vous. Que le spectacle commence !",
+    prompt: "Retrouvez la diction soignée des animateurs de radio d’autrefois, avec des envolées théâtrales.",
+  },
+  "Smooth Jazz DJ": {
+    label: "DJ jazz",
+    input: "Bonsoir. Les lumières de la ville défilent derrière la vitre. Ce soir, on choisit ensemble votre prochaine voiture. Dites-moi, quelle couleur vous fait rêver ?",
+    prompt: "Voix grave et veloutée de radio nocturne. Laissez flotter les phrases comme si vous parliez à une seule personne.",
+  },
+  Auctioneer: {
+    label: "Enchères",
+    input: "Voici une bague ornée d’un saphir ! Mille euros, mille cinq cents, deux mille ! Deux mille une fois, deux fois… Qui dit mieux ? Adjugé !",
+    prompt: "Enchaînez les montants sur un rythme vif et précis. Faites durer le suspense avant de trancher net.",
+  },
+  "Mad Scientist": {
+    label: "Savant fou",
+    input: "J’ai réussi ! La faille temporelle est ouverte ! Il suffit d’appuyer sur ce bouton rouge… Une minute. Que fait le moi d’hier dans mon laboratoire ?",
+    prompt: "Démarrez à toute allure, ivre de triomphe. Coupez-vous brusquement et reprenez dans un murmure perplexe.",
+  },
+  "True Crime Buff": {
+    label: "Faits divers",
+    input: "À deux heures quinze, une caméra de la gare filme une voiture blanche. Trois minutes plus tard, elle repasse devant l’objectif. Mais le conducteur a changé.",
+    prompt: "Énoncez les faits dans un registre grave et sobre. Détachez l’heure et ménagez un silence avant le dernier indice.",
+  },
+  Professional: {
+    label: "Réunion",
+    input: "Deux décisions ont été prises ce matin. Premièrement, nous augmentons le budget de développement. Deuxièmement, nous révisons le plan de recrutement. Vous recevrez les détails vendredi.",
+    prompt: "Présentez le bilan d’une voix nette et assurée. Soulignez les deux points et descendez en fin de phrase.",
+  },
+  Cowboy: {
+    label: "Cow-boy",
+    input: "Salut, partenaire. Ici le dépannage. Alors, ton ordinateur fait des siennes ? On va le remettre en selle. Dis-moi, le voyant est allumé ?",
+    prompt: "Prenez la voix rocailleuse et tranquille d’un cow-boy de western. Laissez entendre un sourire amusé.",
+  },
+  "Chill Surfer": {
+    label: "Surfeur",
+    input: "Ah mince, ta carte ne passe plus ? C’est la galère. On va voir ça ensemble. Tu te souviens de la dernière fois où elle a marché ?",
+    prompt: "Parlez comme sur la plage avec un copain. Reconnaissez le problème avec sérieux, puis retrouvez un ton détendu.",
+  },
+  Pirate: {
+    label: "Pirate",
+    input: "Ohé, matelot ! Ta chambre est réservée. En sortant du port, mets le cap sur le phare. Tu vois le pavillon noir ? Voilà ton auberge !",
+    prompt: "Faites entendre la voix rauque et joviale d’un capitaine. Lancez les indications bien fort, sans avaler les mots.",
+  },
+  "NYC Cabbie": {
+    label: "Taxi new-yorkais",
+    input: "Allô, les assurances de New York. Un accrochage ? Personne n’est blessé ? Bon, donnez-moi le croisement. Quelle rue, quelle avenue ?",
+    prompt: "Débit rapide et voix éraillée de chauffeur de taxi. Ralentissez pour demander des nouvelles des passagers.",
+  },
+  Cheerleader: {
+    label: "Pom-pom girl",
+    input: "Allez, on boucle le planning ! La réunion du matin ? C’est fait ! Le rendez-vous de cet après-midi ? Aussi ! Plus que les invitations. On y est presque !",
+    prompt: "Scandez les répliques sur un rythme de stade. Faites monter l’enthousiasme à chaque réponse.",
+  },
+  "Noir Detective": {
+    label: "Détective",
+    input: "Un colis disparu, hein ? Livré à quinze heures, d’après le registre. Sur le pas de la porte, rien. Dites, la porte du voisin, elle ne vous rappelle pas quelque chose ?",
+    prompt: "Comme dans un film noir, gardez une voix basse et sèche. Espacez les phrases et terminez sur une pointe d’ironie.",
+  },
+  "Eternal Optimist": {
+    label: "Optimisme",
+    input: "Arriver sans sa valise, ça fait un choc. Ah, vous avez gardé le reçu ! Excellente nouvelle. Avec ce numéro, on va pouvoir la localiser tout de suite.",
+    prompt: "Commencez avec compassion. Éclairez la voix à la mention du reçu et terminez avec confiance.",
+  },
+};

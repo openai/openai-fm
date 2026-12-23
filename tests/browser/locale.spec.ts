@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { japanese } from "../../src/lib/japanese";
+import { locales } from "../../src/lib/messages";
 
 test("switching examples is reversible and remembers the display language", async ({ page }) => {
   await page.goto("/");
@@ -66,7 +66,7 @@ test("editing, code selection and error messages survive a language switch", asy
 });
 
 test("a shared Japanese preset stays verbatim in either language", async ({ page }) => {
-  const { input, prompt, voice } = japanese.Calm;
+  const { input, prompt, voice } = locales.ja.library.Calm;
   await page.goto(`/#${new URLSearchParams({ input, prompt, voice })}`);
   await expect(page.locator("#input")).toHaveValue(input);
   await page.getByLabel("Display language").selectOption("ja");
@@ -87,4 +87,28 @@ test("language switching still works when preferences cannot be stored", async (
   await expect(page.getByRole("status")).toContainText("「coral」に変更しました");
   await expect(page.getByLabel("台本")).toHaveValue("Hello");
   await expect(page.getByLabel("話し方", { exact: true })).toHaveValue("");
+});
+
+test("all display languages work on a narrow screen and persist on reload", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+  const picker = page.locator("header select");
+  await expect(picker.locator("option")).toHaveText(Object.values(locales).map(({ name }) => name));
+  const original = await page.locator("#input").inputValue();
+  const preset = Object.values(locales.en.library).find(entry => entry.input === original);
+  if (!preset) throw new Error("Missing initial example");
+  for (const [id, { messages, library }] of Object.entries(locales)) {
+    await picker.selectOption(id);
+    await expect(page.locator("html")).toHaveAttribute("lang", id);
+    await expect(picker).toHaveAccessibleName(messages.language);
+    await expect(page.locator("#input")).toHaveValue(library[preset.name].input);
+    await expect(page.locator("#prompt")).toHaveValue(library[preset.name].prompt);
+    await expect(page.getByRole("button", { name: messages.play, exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  await page.reload();
+  await expect(picker).toHaveValue("es");
+  await page.getByLabel(locales.es.messages.refresh).click();
+  const updated = await page.locator("#prompt").inputValue();
+  expect(Object.values(locales.es.library).some(entry => entry.prompt === updated)).toBe(true);
 });
