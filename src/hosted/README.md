@@ -6,7 +6,7 @@ Local examples only need `OPENAI_API_KEY`. Hosted mode is for a shared, metered 
 
 1. Require reviewed source and passing checks. Keep production credentials out of forks, untrusted previews, pull request jobs, browser code and artifacts. Use a separate key and database for staging.
 2. Install [usage.sql](usage.sql) as the database owner and create the [shares table](../../README.md#how-to-run). The application role needs schema usage, function execution, select/insert/update on the counters and select/insert on shares. Existing counter and share rows are preserved. Verify grants as the runtime role. Apply a retention policy for expired counters. Treat hashed IPs as sensitive.
-3. Remove `OPENAI_API_KEY` from the hosted environment. Set all four server variables below plus a pooled Neon `POSTGRES_URL`. Storage alone still works for short links in the sample.
+3. Remove `OPENAI_API_KEY` from the hosted environment. Set the server variables below plus a pooled Neon `POSTGRES_URL`. Storage alone still works for short links in the sample.
 
 | Setting | Purpose |
 | --- | --- |
@@ -14,6 +14,7 @@ Local examples only need `OPENAI_API_KEY`. Hosted mode is for a shared, metered 
 | `FM_HOSTED_KEY` | A dedicated restricted key with access to the Realtime model. |
 | `FM_DAILY_LIMIT` | Maximum generations per IP per UTC day. |
 | `FM_WEEKLY_LIMIT` | Maximum downloads per IP per week starting Monday at midnight UTC. |
+| `FM_APPROVED_LIMITS` | Required for hosted Vercel production. Set this separately to the approved daily and weekly values joined with a slash, in that order. Keep it out of Git. |
 
 Use positive integers up to nine digits. Incomplete or conflicting settings disable new generation. With a sample key, even blank hosted variables must be unset. Failed reservations return 503. A denied allowance returns 429 with `Retry-After`. Both counters are reserved together for an initial download. Once admitted, failed or cancelled attempts can still count. Reusing an audio blob requires a separate download reservation. The allowance meters UI exports. Playback itself delivers audio to the client.
 
@@ -33,6 +34,8 @@ A missing or invalid preset follows the metered generation path. Cached plays sk
 ## Release from main
 
 Only pushes to `openai/openai-fm` on `main` run the production job after CI passes. Pull requests, forks and manual dispatches only test. The job reads the pushed Git tree in a clean runner without installing packages. It stages a production build on Vercel with automatic domain assignment disabled. Keep the project disconnected from Git and automatic promotion off to prevent a second deployment path.
+
+Before building, Vercel compares the effective limits to the approved pair and checks the quota function signature, invoker rights and database grants with a catalog query. No quota is spent. A mismatch stops the build. Production health and metered requests also reject mismatched limits. Update the approved pair only for a deliberate policy change. Keep preview limits independent.
 
 - Restrict the GitHub `production` environment to the `main` branch. Set environment variables `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` and environment secrets `VERCEL_TOKEN` (scoped to this project) and `VERCEL_AUTOMATION_BYPASS_SECRET` (dedicated to these probes). Keep all app credentials in Vercel. Rotate deployment credentials before expiration.
 - The manifest in `scripts/production-presets.json` references reviewed files already uploaded to the Vercel team. Keep an independent backup. For changed readings, upload the reviewed WAVs before merging and update the manifest, including byte counts, Vercel SHA-1 identifiers, SHA-256 checksums and the default ID. Run `node --input-type=module -e 'import {checkPack} from "./scripts/production-pack.ts"; await checkPack()'` with the pack present. The remote build checks the same files, hosted settings and Git revision. Missing files stop the release.

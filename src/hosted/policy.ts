@@ -5,7 +5,7 @@ import { neon } from "@neondatabase/serverless";
 // POSTGRES_URL alone only enables short links in the sample.
 export function hostedEnabled() {
   const settings = [process.env.FM_HOSTED, process.env.FM_HOSTED_KEY,
-    process.env.FM_DAILY_LIMIT, process.env.FM_WEEKLY_LIMIT];
+    process.env.FM_DAILY_LIMIT, process.env.FM_WEEKLY_LIMIT, process.env.FM_APPROVED_LIMITS];
   // Blank settings are inert in credential-free builds, never with a sample key.
   return settings.some(Boolean) ||
     (Boolean(process.env.OPENAI_API_KEY) && settings.some(value => value !== undefined));
@@ -38,6 +38,12 @@ export function hostedPolicy(request: Request) {
     process.env.VERCEL !== "1" || !ip || !isIP(ip) || ip.includes("%") ||
     !key || !database || !pooledDatabase(database) || !daily || !weekly
   ) return null;
+
+  // Compare the effective values with a separately approved production policy.
+  // The same guard runs during the build, health checks and paid requests.
+  const approved = process.env.FM_APPROVED_LIMITS;
+  if ((process.env.VERCEL_ENV === "production" || approved !== undefined) &&
+      approved !== `${daily}/${weekly}`) return null;
 
   const client = createHash("sha256").update(ip).digest("hex");
   return { client, key, database, daily, weekly };

@@ -27,3 +27,23 @@ test "$(query "SELECT fm_reserve('race', NULL, 1)")" = allowed
 test "$(query "SELECT fm_reserve('race', NULL, 1)")" = download
 test "$(query "SELECT count FROM tts_usage_limits WHERE ip_hash = 'race' AND action = 'generation'")" = 5
 echo 'Quota concurrency, rollback and migration checks passed.'
+
+# Run the exact production preflight as a restricted role on this cluster.
+query "CREATE ROLE fm_app;
+       CREATE TABLE public.shares (id uuid PRIMARY KEY);
+       REVOKE EXECUTE ON FUNCTION public.fm_reserve(text,int,int) FROM PUBLIC;
+       GRANT SELECT, INSERT ON public.shares TO fm_app;
+       GRANT SELECT, INSERT ON public.tts_usage_limits TO fm_app"
+readiness() {
+  query "SET ROLE fm_app; $(cat scripts/check-usage.sql)"
+}
+test "$(readiness)" = f
+query "GRANT EXECUTE ON FUNCTION public.fm_reserve(text,int,int) TO fm_app"
+test "$(readiness)" = f
+query "GRANT UPDATE ON public.tts_usage_limits TO fm_app"
+test "$(readiness)" = t
+query "REVOKE EXECUTE ON FUNCTION public.fm_reserve(text,int,int) FROM fm_app"
+test "$(readiness)" = f
+query "DROP FUNCTION public.fm_reserve(text,int,int)"
+test -z "$(readiness)"
+echo 'Quota function and runtime permission checks passed.'

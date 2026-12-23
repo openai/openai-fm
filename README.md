@@ -104,7 +104,9 @@ JetBrains Mono is served locally through Fontsource under the [SIL Open Font Lic
 
 [GitHub Actions](.github/workflows/ci.yml) checks every pull request, pushes to `main` and manual runs on Linux x64 with Node.js 26. It runs `npm audit --audit-level=high` after installation. After lint, type checking and unit tests, it installs Chromium and runs `npm run package`. This command builds a Next.js standalone server, includes browser assets and runs the Playwright tests against a fresh extraction. To reproduce this step on Linux, use a clean checkout with Bash, tar, sha256sum and Chromium installed through Playwright. Run it in place of `npm run build` and `npm run test:e2e` above.
 
-A successful push to `main` saves an archive and SHA-256 checksum in GitHub Actions for 14 days. The artifact name includes the commit SHA and run attempt. Pull requests and manual checks skip the server archive. Each successful browser run saves the hosted quota screenshot for seven days. The workflow has read-only repository permissions and no deployment credentials. Hosting and promotion are separate operator decisions.
+A successful push to `main` saves an archive and SHA-256 checksum in GitHub Actions for 14 days. The artifact name includes the commit SHA and run attempt. Pull requests and manual checks skip the server archive. Each successful browser run saves the hosted quota screenshot for seven days.
+
+Only pushes to `main` in `openai/openai-fm` can run the [production job](src/hosted/README.md#release-from-main) after the build passes. That job uses the protected production environment to stage, verify and promote the release automatically, then checks both live domains. The build job and pull request checks have no deployment credentials.
 
 To try a trusted build, download the artifact for the desired commit, unzip it and run these commands from the extracted directory on Linux x64 with Node.js 26.
 

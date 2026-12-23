@@ -57,6 +57,23 @@ test("reset is UTC midnight, or Monday midnight for downloads", () => {
   assert.equal(retryAfter("generation", monday), "86400");
 });
 
+test("a production pin cannot silently become a sample or be ignored outside the build", t => {
+  const original = process.env;
+  process.env = { FM_APPROVED_LIMITS: "3/2", OPENAI_API_KEY: "fixture" };
+  t.after(() => { process.env = original; });
+  assert.equal(hostedEnabled(), true);
+  assert.equal(hostedPolicy(request()), null);
+  Object.assign(process.env, settings);
+  assert.ok(hostedPolicy(request()));
+  process.env.FM_DAILY_LIMIT = "30";
+  assert.equal(hostedPolicy(request()), null);
+  delete process.env.FM_APPROVED_LIMITS;
+  process.env.VERCEL_ENV = "preview";
+  assert.ok(hostedPolicy(request()));
+  process.env.VERCEL_ENV = "production";
+  assert.equal(hostedPolicy(request()), null);
+});
+
 test("storage failure and aborted admission fail closed without retries", async t => {
   Object.assign(process.env, settings);
   const fetch = t.mock.method(globalThis, "fetch", async (_url: string, _init: RequestInit) => { throw new Error("private"); });
