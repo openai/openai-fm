@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
+import { useMessages } from "@/lib/store";
 import { copyText } from "@/lib/copyText";
 import { Button } from "./ui/Button";
 import { Copy, Check } from "./ui/Icons";
 
 export const CodeCopyButton = ({ code }: { code: string }) => {
+  const t = useMessages();
   const [status, setStatus] = useState<"idle" | "copying" | "copied" | "failed">("idle");
   const copied = status === "copied";
-  const label = copied ? "Copied" : "Copy";
+  const label = copied ? t.copied : t.copy;
 
   useEffect(() => {
     if (!copied) return;
@@ -25,7 +27,7 @@ export const CodeCopyButton = ({ code }: { code: string }) => {
     <>
       {status === "failed" && (
         <p role="alert" className="absolute bottom-full mb-2 w-full bg-background p-2 text-center text-sm">
-          Copy failed. Select the code above and copy it manually.
+          {t.codeFailed}
         </p>
       )}
       <Button color="secondary" aria-label={label} onClick={handleCopy}>

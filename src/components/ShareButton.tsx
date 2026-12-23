@@ -1,7 +1,7 @@
 import { type MouseEvent, useState } from "react";
 import { copyText } from "../lib/copyText";
 import { createShareHash } from "@/lib/share";
-import { appStore } from "@/lib/store";
+import { appStore, useMessages } from "@/lib/store";
 import { Share } from "./ui/Icons";
 import { Button } from "./ui/Button";
 import ShareDialog from "./ShareDialog";
@@ -11,6 +11,7 @@ export const ShareButton = ({
 }: {
   shortLinksEnabled: boolean;
 }) => {
+  const t = useMessages();
   const [pending, setPending] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const handleShare = async ({ currentTarget }: MouseEvent) => {
@@ -31,10 +32,10 @@ export const ShareButton = ({
 
   return (
     <>
-      <Button color="secondary" aria-label="Share" disabled={pending} onClick={handleShare}>
+      <Button color="secondary" aria-label={t.share} disabled={pending} onClick={handleShare}>
         <span className="flex gap-2 items-center justify-center">
           <Share />
-          <span className="uppercase hidden md:inline pr-3">Share</span>
+          <span className="uppercase hidden md:inline pr-3">{t.share}</span>
         </span>
       </Button>
       {shareUrl && (

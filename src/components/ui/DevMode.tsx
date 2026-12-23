@@ -12,7 +12,7 @@ import { createTheme } from "@uiw/codemirror-themes";
 import CodeMirror from "@uiw/react-codemirror";
 import clsx from "clsx";
 import { languages, type Language } from "@/lib/codeSnippet";
-import { appStore } from "@/lib/store";
+import { appStore, useMessages } from "@/lib/store";
 import { Block } from "./Block";
 import s from "./DevMode.module.css";
 
@@ -62,17 +62,17 @@ const editorTheme = EditorView.theme({
   ".cm-line": { padding: "0 12px" },
 });
 
-const editorAttributes = EditorView.contentAttributes.of({
-  tabindex: "0",
-  "aria-label": "Code snippet",
-});
-
 export function DevMode({ code }: { code: string }) {
+  const t = useMessages();
   const language = appStore.useState((state) => state.codeView);
+  const editorAttributes = EditorView.contentAttributes.of({
+    tabindex: "0",
+    "aria-label": t.snippet,
+  });
   const picker = (
     <div className="relative">
       <select
-        aria-label="Code language"
+        aria-label={t.codeLanguage}
         value={language}
         onChange={(event) => appStore.setState({ codeView: event.target.value as Language })}
         className="cursor-pointer appearance-none rounded-md bg-black/5 py-2 pl-3 pr-8 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-foreground"
@@ -92,7 +92,7 @@ export function DevMode({ code }: { code: string }) {
 
   return (
     <main className="flex-1 flex flex-col gap-3 w-full max-w-(--page-max-width) mx-auto">
-      <Block title="Code snippet" action={picker}>
+      <Block title={t.snippet} action={picker}>
         <div className={clsx(s.Container, "bg-screen")}>
           <CodeMirror
             key={language}

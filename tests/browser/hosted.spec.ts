@@ -20,6 +20,22 @@ test("hosted default and download denial on a narrow screen", async ({ page }, i
   await footer.screenshot({ path: info.outputPath("quota.png") });
 });
 
+test("Japanese quota notice fits the mobile editor", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/generate", async route => {
+    const form = new URLSearchParams(route.request().postData() ?? "");
+    expect(form.get("input")).toMatch(/[ぁ-ん]/);
+    expect(form.get("voice")).toBe("marin");
+    await route.fulfill({ status: 429, headers: { "X-Demo-Error": "generation" } });
+  });
+  await page.goto("/");
+  await page.getByLabel("Display language").selectOption("ja");
+  await page.getByRole("button", { name: "再生" }).click();
+  await expect(page.locator("footer").getByRole("alert")).toContainText("本日生成できる音声の上限");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath("quota.png") });
+});
+
 test("saved voices win over the hosted default for both link formats", async ({ page }) => {
   await page.goto("/#input=Hello&prompt=&voice=cedar");
   await expect(page.getByRole("button", { name: "Cedar" })).toHaveAttribute("data-selected", "");

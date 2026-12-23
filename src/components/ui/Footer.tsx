@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useMessages } from "@/lib/store";
 import { Docs, Download } from "./Icons";
 import { Button } from "./Button";
 import s from "./Footer.module.css";
@@ -24,8 +25,9 @@ interface FooterProps {
 }
 
 export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
+  const t = useMessages();
   const recording = useRecording(hosted);
-  const downloadLabel = recording.downloading ? "Cancel" : "Download";
+  const downloadLabel = recording.downloading ? t.cancel : t.download;
   return (
     <FooterWrapper>
       {recording.error && (
@@ -33,7 +35,7 @@ export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
           {recording.error}
           {recording.limited && (
             <a className="underline ml-2" href="https://developers.openai.com/api/docs/guides/realtime">
-              Build with the Realtime API
+              {t.build}
             </a>
           )}
         </div>
@@ -43,7 +45,7 @@ export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
           <Button
             color="tertiary"
             onClick={recording.download}
-            aria-label={recording.downloading ? "Cancel download" : "Download"}
+            aria-label={recording.downloading ? t.cancelDownload : t.download}
             disabled={recording.empty}
           >
             <Download />
@@ -64,15 +66,16 @@ export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
 };
 
 const DocsLink = () => {
+  const t = useMessages();
   return (
     <Button
       color="tertiary"
-      aria-label="Docs"
+      aria-label={t.docs}
       href="https://developers.openai.com/api/docs/guides/realtime"
     >
       <Docs />
 
-      <span className="uppercase hidden md:inline pr-3">Docs</span>
+      <span className="uppercase hidden md:inline pr-3">{t.docs}</span>
     </Button>
   );
 };

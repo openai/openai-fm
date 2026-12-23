@@ -1,4 +1,5 @@
 import * as Switch from "@radix-ui/react-switch";
+import { useMessages } from "@/lib/store";
 import s from "./Switcher.module.css";
 import { useAudioClip } from "@/hooks/useAudioClip";
 import { Code } from "./Icons";
@@ -9,6 +10,7 @@ interface SwitcherProps {
 }
 
 export const Switcher = ({ checked, onChange, id }: SwitcherProps) => {
+  const t = useMessages();
   const play = useAudioClip("/click.wav");
 
   return (
@@ -21,7 +23,7 @@ export const Switcher = ({ checked, onChange, id }: SwitcherProps) => {
       </label>
       <Switch.Root
         id={id}
-        aria-label="Show code"
+        aria-label={t.showCode}
         className={s.Track}
         checked={checked}
         onCheckedChange={(nextChecked) => {

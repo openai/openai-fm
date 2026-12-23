@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
+import { messages } from "../src/lib/messages.ts";
 import { MODEL_ACCESS_MESSAGE, type SpeechOptions } from "../src/lib/realtime.ts";
 
 type RecordingFetch = (url: string, options: {
@@ -30,6 +31,7 @@ mock.module("react", {
 });
 mock.module("../src/lib/store.ts", {
   exports: {
+    useMessages: () => messages.en,
     appStore: {
       getState: () => current.state,
       useState: (select: (state: SpeechOptions) => boolean) => select(current.state),
