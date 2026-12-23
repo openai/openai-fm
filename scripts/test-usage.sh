@@ -42,6 +42,12 @@ query "GRANT EXECUTE ON FUNCTION public.fm_reserve(text,int,int) TO fm_app"
 test "$(readiness)" = f
 query "GRANT UPDATE ON public.tts_usage_limits TO fm_app"
 test "$(readiness)" = t
+query "CREATE SCHEMA fm_app AUTHORIZATION fm_app;
+       CREATE TABLE fm_app.shares (id uuid PRIMARY KEY);
+       GRANT SELECT ON fm_app.shares TO fm_app"
+test "$(readiness)" = f
+query "GRANT INSERT ON fm_app.shares TO fm_app"
+test "$(readiness)" = t
 query "REVOKE EXECUTE ON FUNCTION public.fm_reserve(text,int,int) FROM fm_app"
 test "$(readiness)" = f
 query "DROP FUNCTION public.fm_reserve(text,int,int)"

@@ -29,6 +29,8 @@ export default defineConfig({
       FM_HOSTED_KEY: "",
       FM_DAILY_LIMIT: "",
       FM_WEEKLY_LIMIT: "",
+      FM_APPROVED_LIMITS: "",
+      VERCEL_ENV: "preview",
       NEXT_TELEMETRY_DISABLED: "1",
     },
   },

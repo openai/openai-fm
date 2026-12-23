@@ -57,7 +57,7 @@ test("a missing probe asset never reaches generation or storage", async t => {
   const request = new Request("https://demo.invalid/api/hosted-check", {
     headers: { "x-vercel-forwarded-for": "192.0.2.2" },
   });
-  for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT"]) {
+  for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "FM_APPROVED_LIMITS", "VERCEL_ENV", "OPENAI_API_KEY"]) {
     delete process.env[key];
   }
   assert.equal((await GET(request)).status, 404);

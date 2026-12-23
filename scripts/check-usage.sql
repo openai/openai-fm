@@ -9,7 +9,8 @@ SELECT
   AND has_table_privilege('public.tts_usage_limits', 'SELECT')
   AND has_table_privilege('public.tts_usage_limits', 'INSERT')
   AND has_table_privilege('public.tts_usage_limits', 'UPDATE')
-  AND has_table_privilege('public.shares', 'SELECT')
-  AND has_table_privilege('public.shares', 'INSERT') AS ready
+  -- The share handler resolves this table on the runtime role's search path.
+  AND has_table_privilege('shares', 'SELECT')
+  AND has_table_privilege('shares', 'INSERT') AS ready
 FROM pg_catalog.pg_proc p
 WHERE p.oid = to_regprocedure('public.fm_reserve(text,integer,integer)');
