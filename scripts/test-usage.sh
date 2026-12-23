@@ -42,6 +42,10 @@ query "GRANT EXECUTE ON FUNCTION public.fm_reserve(text,int,int) TO fm_app"
 test "$(readiness)" = f
 query "GRANT UPDATE ON public.tts_usage_limits TO fm_app"
 test "$(readiness)" = t
+query "ALTER FUNCTION public.fm_reserve(text,int,int) STRICT"
+test "$(readiness)" = f
+query "ALTER FUNCTION public.fm_reserve(text,int,int) CALLED ON NULL INPUT"
+test "$(readiness)" = t
 query "CREATE SCHEMA fm_app AUTHORIZATION fm_app;
        CREATE TABLE fm_app.shares (id uuid PRIMARY KEY);
        GRANT SELECT ON fm_app.shares TO fm_app"
@@ -52,4 +56,8 @@ query "REVOKE EXECUTE ON FUNCTION public.fm_reserve(text,int,int) FROM fm_app"
 test "$(readiness)" = f
 query "DROP FUNCTION public.fm_reserve(text,int,int)"
 test -z "$(readiness)"
+query "CREATE FUNCTION public.fm_reserve(text,int,int) RETURNS SETOF text
+       LANGUAGE sql AS 'SELECT NULL::text';
+       GRANT EXECUTE ON FUNCTION public.fm_reserve(text,int,int) TO fm_app"
+test "$(readiness)" = f
 echo 'Quota function and runtime permission checks passed.'

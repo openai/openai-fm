@@ -5,6 +5,8 @@ SELECT
   AND has_schema_privilege('public', 'USAGE')
   AND has_function_privilege(p.oid, 'EXECUTE')
   AND NOT p.prosecdef
+  -- Single-action reservations pass NULL for the other counter.
+  AND p.prokind = 'f' AND NOT p.proisstrict AND NOT p.proretset
   AND p.prorettype = 'text'::regtype
   AND has_table_privilege('public.tts_usage_limits', 'SELECT')
   AND has_table_privilege('public.tts_usage_limits', 'INSERT')
