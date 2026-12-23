@@ -49,7 +49,7 @@ export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
             disabled={recording.empty}
           >
             <Download />
-            <span className="uppercase hidden md:inline pr-3">{downloadLabel}</span>
+            <span className="uppercase hidden md:inline md:max-lg:text-[14px] lg:pr-3">{downloadLabel}</span>
           </Button>
         )}
         {code !== undefined ? (
