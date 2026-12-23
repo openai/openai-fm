@@ -30,24 +30,45 @@ echo 'Quota concurrency, rollback and migration checks passed.'
 
 # Run the exact production preflight as a restricted role on this cluster.
 query "CREATE ROLE fm_app;
-       CREATE TABLE public.shares (id uuid PRIMARY KEY);
+       CREATE TABLE public.shares (id uuid PRIMARY KEY, input text, prompt text, voice text, created_at timestamptz DEFAULT now());
        REVOKE EXECUTE ON FUNCTION public.fm_reserve(text,int,int) FROM PUBLIC;
-       GRANT SELECT, INSERT ON public.shares TO fm_app;
-       GRANT SELECT, INSERT ON public.tts_usage_limits TO fm_app"
+       GRANT SELECT (id, input, prompt, voice), INSERT (id, input, prompt, voice) ON public.shares TO fm_app;
+       GRANT SELECT, INSERT (ip_hash, action, window_start, count), UPDATE (count) ON public.tts_usage_limits TO fm_app"
 readiness() {
   query "SET ROLE fm_app; $(cat scripts/check-usage.sql)"
 }
 test "$(readiness)" = f
 query "GRANT EXECUTE ON FUNCTION public.fm_reserve(text,int,int) TO fm_app"
 test "$(readiness)" = f
-query "GRANT UPDATE ON public.tts_usage_limits TO fm_app"
+query "GRANT UPDATE (updated_at) ON public.tts_usage_limits TO fm_app"
+test "$(query "SET ROLE fm_app; SELECT fm_reserve('restricted', 1, 1)")" = allowed
+test "$(query "SET ROLE fm_app; SELECT fm_reserve('restricted', NULL, 1)")" = download
+test "$(query "SET ROLE fm_app;
+       INSERT INTO shares (id, input, prompt, voice) VALUES (gen_random_uuid(), 'test', 'test', 'marin');
+       SELECT voice FROM shares WHERE input = 'test' AND prompt = 'test' AND id IS NOT NULL")" = marin
 test "$(readiness)" = t
+query "REVOKE INSERT (action) ON public.tts_usage_limits FROM fm_app"
+test "$(readiness)" = f
+query "GRANT INSERT (action) ON public.tts_usage_limits TO fm_app;
+       REVOKE INSERT (prompt) ON public.shares FROM fm_app"
+test "$(readiness)" = f
+query "GRANT INSERT (prompt) ON public.shares TO fm_app;
+       REVOKE SELECT (id) ON public.shares FROM fm_app"
+test "$(readiness)" = f
+query "GRANT SELECT (id) ON public.shares TO fm_app"
+test "$(readiness)" = t
+query "REVOKE SELECT ON public.tts_usage_limits FROM fm_app;
+       GRANT SELECT (ip_hash, action, window_start) ON public.tts_usage_limits TO fm_app"
+test "$(readiness)" = f
+query "GRANT SELECT (count) ON public.tts_usage_limits TO fm_app"
+test "$(readiness)" = t
+test "$(query "SET ROLE fm_app; SELECT fm_reserve('restricted', 2, NULL)")" = allowed
 query "ALTER FUNCTION public.fm_reserve(text,int,int) STRICT"
 test "$(readiness)" = f
 query "ALTER FUNCTION public.fm_reserve(text,int,int) CALLED ON NULL INPUT"
 test "$(readiness)" = t
 query "CREATE SCHEMA fm_app AUTHORIZATION fm_app;
-       CREATE TABLE fm_app.shares (id uuid PRIMARY KEY);
+       CREATE TABLE fm_app.shares (LIKE public.shares);
        GRANT SELECT ON fm_app.shares TO fm_app"
 test "$(readiness)" = f
 query "GRANT INSERT ON fm_app.shares TO fm_app"
