@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useMessages } from "@/lib/store";
 import { Play } from "./ui/Icons";
 import { Button } from "./ui/Button";
 import type { useRecording } from "@/hooks/useRecording";
@@ -37,9 +38,10 @@ export default function PlayButton({
 }: {
   recording: ReturnType<typeof useRecording>;
 }) {
+  const t = useMessages();
   const { analyser, playback, play, empty } = recording;
   const [levels, setLevels] = useState([0, 0, 0, 0, 0]);
-  const label = playback === "playing" ? "Stop" : playback === "loading" ? "Cancel" : "Play";
+  const label = playback === "playing" ? t.stop : playback === "loading" ? t.cancel : t.play;
 
   useEffect(() => {
     if (!analyser) return;

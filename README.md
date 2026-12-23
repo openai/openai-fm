@@ -16,6 +16,12 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 - Realtime is conversational and may change words or respond to instructions in the script. Review every recording and disclose that the voice is AI-generated when sharing it.
 - Shared links using Fable, Nova or Onyx open with Coral and a notice. Stored links are unchanged.
 
+## Display language
+
+Choose English, 日本語, 简体中文, 한국어, हिन्दी, Français or Español in the header. English is the default. The browser remembers your selection when local storage is available. Changing languages switches untouched examples to the selected language. Edited scripts and directions, shared readings, and the programming language in code view stay as they are.
+
+Localized examples use the same Realtime API as custom scripts. They count toward hosted generation limits on a cache miss. The reviewed English recordings are unchanged.
+
 ## Code examples
 
 In code view, pick Python, TypeScript, C# (.NET), Java, Go, or Ruby to use an official OpenAI SDK. Choose cURL to call the running OpenAI.fm server’s `/api/generate` endpoint. The server handles the Realtime connection and keeps the API key. Each example writes `speech.wav`.

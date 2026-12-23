@@ -1,27 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { downloadAudio } from "../lib/downloadAudio.ts";
-import { MODEL_ACCESS_MESSAGE } from "../lib/realtime.ts";
-import { appStore } from "../lib/store.ts";
+import { appStore, useMessages } from "../lib/store.ts";
 
-const messages: Record<number | "model_not_found" | "generation" | "download" | "unavailable", string> = {
-  generation: "This network has reached the demo’s daily generation limit.",
-  download: "This network has reached the demo’s weekly download limit.",
-  unavailable: "The demo is temporarily unavailable. Try again later.",
-  model_not_found: MODEL_ACCESS_MESSAGE,
-  400: "Check the voice, script and vibe and try again.",
-  429: "Too many requests. Wait a moment and try again.",
-  503: "Set a valid OpenAI API key on the server, then restart it.",
-  504: "Generation timed out. Try a shorter script.",
-};
+type AudioError = keyof ReturnType<typeof useMessages>["audio"];
 
-function demoMessage(response: Response) {
-  const code = response.headers.get("X-Demo-Error");
-  if (response.status === 429 && (code === "generation" || code === "download")) return messages[code];
-  if (response.status === 503) return messages.unavailable;
-  return messages[response.status];
+class RecordingError extends Error {
+  code: AudioError;
+
+  constructor(code: AudioError) {
+    super(code);
+    this.code = code;
+  }
 }
 
-class DownloadDenied extends Error {}
+function responseError(response: Response, hosted: boolean, fallback: AudioError = "failed"): AudioError {
+  const code = response.headers.get("X-Demo-Error");
+  if (hosted && response.status === 429 && (code === "generation" || code === "download")) return code;
+  if (!hosted && (response.status === 403 || response.status === 404) &&
+    response.headers.get("X-Generation-Error") === "model_not_found") return "model";
+  switch (response.status) {
+    case 400: return "invalid";
+    case 429: return "busy";
+    case 503: return hosted ? "unavailable" : "key";
+    case 504: return "timeout";
+    default: return fallback;
+  }
+}
 
 async function requestAudio(signal: AbortSignal, hosted: boolean, download: boolean) {
   const { input, prompt, voice } = appStore.getState();
@@ -32,16 +36,7 @@ async function requestAudio(signal: AbortSignal, hosted: boolean, download: bool
     body,
     signal,
   });
-  if (!response.ok) {
-    if (hosted) {
-      const message = demoMessage(response);
-      if (download && message === messages.download) throw new DownloadDenied(message);
-      throw new Error(message);
-    }
-    const denied = (response.status === 403 || response.status === 404) &&
-      response.headers.get("X-Generation-Error") === "model_not_found";
-    throw new Error(denied ? messages.model_not_found : messages[response.status]);
-  }
+  if (!response.ok) throw new RecordingError(responseError(response, hosted));
   const blob = await response.blob();
   if (!blob.size || !blob.type.startsWith("audio/")) throw new Error();
   return blob;
@@ -56,7 +51,8 @@ type Recording = {
 export function useRecording(hosted = false) {
   const [playback, setPlayback] = useState<"idle" | "loading" | "playing">("idle");
   const [downloading, setDownloading] = useState(false);
-  const [error, setError] = useState("");
+  const { audio: audioMessages } = useMessages();
+  const [error, setError] = useState<AudioError | null>(null);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const recording = useRef<Recording | null>(null);
   const pendingDownload = useRef<AbortController | null>(null);
@@ -82,7 +78,7 @@ export function useRecording(hosted = false) {
     pendingDownload.current = null;
     stop();
     setDownloading(false);
-    setError("");
+    setError(null);
   }, [stop]);
 
   useEffect(() => {
@@ -101,18 +97,18 @@ export function useRecording(hosted = false) {
 
   // A pending Play and a Download share one request, even before it resolves.
   function getRecording(exportToken?: AbortController) {
-    setError("");
+    setError(null);
     if (!recording.current) {
       const controller = new AbortController();
       const audio = requestAudio(controller.signal, hosted, Boolean(exportToken)).catch(reason => {
         // A weekly denial reserved nothing. Honor a separate Play click that
         // joined the export, but never repeat an ambiguous or paid attempt.
-        if (!(reason instanceof DownloadDenied) ||
+        if (!exportToken || !(reason instanceof RecordingError) || reason.code !== "download" ||
             recording.current?.controller !== controller || !player.current) throw reason;
         if (pendingDownload.current === exportToken) {
           pendingDownload.current = null;
           setDownloading(false);
-          setError(reason.message);
+          setError(reason.code);
         }
         return requestAudio(controller.signal, hosted, false);
       });
@@ -126,10 +122,7 @@ export function useRecording(hosted = false) {
     // A player error must not cancel an export awaiting approval.
     if (request.blob && pendingDownload.current) stop();
     else discard();
-    const message = reason instanceof Error ? reason.message : "";
-    setError(Object.values(messages).includes(message)
-      ? message
-      : "Audio unavailable. Try again or use a shorter script.");
+    setError(reason instanceof RecordingError ? reason.code : "failed");
   }
 
   async function play() {
@@ -181,7 +174,7 @@ export function useRecording(hosted = false) {
       if (player.current !== audio) return;
       if (request.blob && reason instanceof DOMException && reason.name === "NotAllowedError") {
         stop();
-        setError("Playback was blocked. Press Play again to hear the recording.");
+        setError("blocked");
         return;
       }
       failed(reason);
@@ -212,7 +205,7 @@ export function useRecording(hosted = false) {
           method: "POST", signal: token.signal, redirect: "error",
         });
         if (pendingDownload.current !== token) return;
-        if (approval.status !== 204) throw new Error(demoMessage(approval));
+        if (approval.status !== 204) throw new RecordingError(responseError(approval, true, "downloadFailed"));
       }
       const { voice, selectedEntry } = appStore.getState();
       const vibe = selectedEntry?.name.toLowerCase().replace(/ /g, "-") ?? "audio";
@@ -225,11 +218,10 @@ export function useRecording(hosted = false) {
       // A failed export should not tear down a playing recording.
       pendingDownload.current = null;
       setDownloading(false);
-      const message = reason instanceof Error ? reason.message : "";
-      setError(Object.values(messages).includes(message) ? message : "Download unavailable. Try again.");
+      setError(reason instanceof RecordingError ? reason.code : "downloadFailed");
     }
   }
 
-  const limited = error === messages.generation || error === messages.download;
-  return { playback, downloading, analyser, play, download, error, empty, limited };
+  const limited = error === "generation" || error === "download";
+  return { playback, downloading, analyser, play, download, error: error ? audioMessages[error] : "", empty, limited };
 }

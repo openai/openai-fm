@@ -235,15 +235,6 @@ export const LIBRARY: Record<string, LibraryEntry> = {
   },
 };
 
-export const getLibraryByPrompt = (
-  maybePrompt: string
-): LibraryEntry | null => {
-  const found = Object.keys(LIBRARY).find(
-    (key) => LIBRARY[key].prompt === maybePrompt
-  );
-  return found ? LIBRARY[found] : null;
-};
-
 export function getRandomLibrarySet(count = 5): LibraryEntry[] {
   const availableLibrary = Object.values(LIBRARY);
   return availableLibrary.sort(() => Math.random() - 0.5).slice(0, count);

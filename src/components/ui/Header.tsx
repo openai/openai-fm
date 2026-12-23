@@ -1,3 +1,6 @@
+"use client";
+import { isLocale, locales } from "@/lib/messages";
+import { appStore, useMessages } from "@/lib/store";
 import { useAudioClip } from "@/hooks/useAudioClip";
 import { Switcher } from "./Switcher";
 import { External } from "./Icons";
@@ -8,16 +11,18 @@ interface HeaderProps {
 }
 
 export const Header = ({ devMode, setDevMode }: HeaderProps) => {
+  const t = useMessages();
+  const locale = appStore.useState((state) => state.locale);
   const playToggle = useAudioClip("/click.wav");
 
   return (
     <header className="flex w-full max-w-(--page-max-width) mx-auto mb-12 md:mb-8">
-      <div className="grid grid-cols-12 gap-x-3">
-        <div className="col-span-2 order-1 mb-8 md:mb-0 relative top-[0.0875rem]">
+      <div className="grid w-full grid-cols-12 gap-x-3">
+        <div className="col-span-4 md:col-span-2 order-1 mb-8 md:mb-0 relative top-[0.0875rem]">
           {devMode ? (
             <button
               type="button"
-              aria-label="Back to voice editor"
+              aria-label={t.back}
               className="block cursor-pointer"
               onClick={() => {
                 playToggle();
@@ -30,11 +35,10 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
             <Logo />
           )}
         </div>
-        <div className="col-span-12 md:col-span-7 xl:col-span-6 order-3 md:order-2">
+        <div className="col-span-12 md:col-span-6 order-3 md:order-2">
           <div className="text-balance">
             <div className="text-current/70 mb-3">
-              Try AI-generated voices with the OpenAI Realtime API.
-              Check the recording against your script before sharing.
+              {t.intro}
             </div>
             <a
               className="uppercase hover:text-current/70 transition-colors inline-block"
@@ -43,14 +47,26 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
               rel="noopener noreferrer"
             >
               <span className="flex items-center gap-x-1">
-                Start building
+                {t.start}
                 <External className="h-[.93rem] w-[.93rem]" />
               </span>
             </a>
           </div>
         </div>
-        <div className="col-span-10 md:col-span-3 xl:col-span-4 flex justify-end items-start order-2 md:order-3">
-          <div className="relative -top-[0.57rem]">
+        <div className="col-span-8 md:col-span-4 flex justify-end items-start order-2 md:order-3">
+          <div className="relative -top-[0.57rem] flex items-center gap-2 sm:gap-5">
+            <select
+              aria-label={t.language}
+              value={locale}
+              onChange={({ target }) => {
+                if (isLocale(target.value)) appStore.setLocale(target.value);
+              }}
+              className="cursor-pointer rounded-md bg-black/5 py-2 px-1 sm:px-2 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-foreground"
+            >
+              {Object.entries(locales).map(([id, { name }]) => (
+                <option key={id} lang={id} value={id}>{name}</option>
+              ))}
+            </select>
             <Switcher
               checked={devMode}
               onChange={(checked) => setDevMode(checked)}
