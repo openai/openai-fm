@@ -78,7 +78,8 @@ test("quota denials, unknown results and database failures never open a paid soc
   let result: string | null = "generation";
   t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
     assert.ok(typeof init.body === "string");
-    const { params } = JSON.parse(init.body);
+    const { params, query } = JSON.parse(init.body);
+    assert.match(query, /public\.fm_reserve\(\s*\$1::text,\s*\$2::integer,\s*\$3::integer\s*\)/);
     actions.push(params.slice(1));
     if (!result) throw new Error("private failure");
     return decision(result);

@@ -74,10 +74,11 @@ export async function reserve(policy: Policy, action: Action, signal: AbortSigna
     const sql = neon(policy.database, {
       fetchOptions: { signal: deadline, cache: "no-store", redirect: "error" },
     });
+    // Resolve the same signature as the production preflight, even for NULLs.
     const [row] = await sql`
       SELECT public.fm_reserve(
-        ${policy.client}, ${action === "download" ? null : policy.daily},
-        ${action === "generation" ? null : policy.weekly}
+        ${policy.client}::text, ${action === "download" ? null : policy.daily}::integer,
+        ${action === "generation" ? null : policy.weekly}::integer
       ) AS decision, now() AS checked_at
     `;
     deadline.throwIfAborted();
