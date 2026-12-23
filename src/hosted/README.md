@@ -5,7 +5,7 @@ Local examples only need `OPENAI_API_KEY`. Hosted mode is for a shared, metered 
 ## Configure a protected deployment
 
 1. Require reviewed source and passing checks. Keep production credentials out of forks, untrusted previews, pull request jobs, browser code and artifacts. Use a separate key and database for staging.
-2. Install [usage.sql](usage.sql) as the database owner and create the [shares table](../../README.md#how-to-run). The application role needs schema usage, function execution, select/insert/update on the counters and select/insert on shares. Existing counter and share rows are preserved. Verify grants as the runtime role. Apply a retention policy for expired counters. Treat hashed IPs as sensitive.
+2. Install [usage.sql](usage.sql) as the database owner and create the [shares table](../../README.md#how-to-run). The application role needs schema usage and function execution. Grant select and insert on the counter columns `ip_hash`, `action`, `window_start`, `count` and the share columns `id`, `input`, `prompt`, `voice`. Only `count` and `updated_at` on the counters need update access. Verify [effective permissions](../../scripts/check-usage.sql) as the runtime role. Existing counter and share rows are preserved. Apply a retention policy for expired counters. Treat hashed IPs as sensitive.
 3. Remove `OPENAI_API_KEY` from the hosted environment. Set the server variables below plus a pooled Neon `POSTGRES_URL`. Storage alone still works for short links in the sample.
 
 | Setting | Purpose |

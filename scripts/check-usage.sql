@@ -8,11 +8,18 @@ SELECT
   -- Single-action reservations pass NULL for the other counter.
   AND p.prokind = 'f' AND NOT p.proisstrict AND NOT p.proretset
   AND p.prorettype = 'text'::regtype
-  AND has_table_privilege('public.tts_usage_limits', 'SELECT')
-  AND has_table_privilege('public.tts_usage_limits', 'INSERT')
-  AND has_table_privilege('public.tts_usage_limits', 'UPDATE')
+  -- Column checks include table grants. Check each operation separately
+  -- since a comma-separated privilege list succeeds if *any* one is granted.
+  AND (SELECT bool_and(
+         has_column_privilege('public.tts_usage_limits', col, 'SELECT') AND
+         has_column_privilege('public.tts_usage_limits', col, 'INSERT'))
+       FROM (VALUES ('ip_hash'), ('action'), ('window_start'), ('count')) AS required(col))
+  AND has_column_privilege('public.tts_usage_limits', 'count', 'UPDATE')
+  AND has_column_privilege('public.tts_usage_limits', 'updated_at', 'UPDATE')
   -- The share handler resolves this table on the runtime role's search path.
-  AND has_table_privilege('shares', 'SELECT')
-  AND has_table_privilege('shares', 'INSERT') AS ready
+  AND (SELECT bool_and(
+         has_column_privilege('shares', col, 'SELECT') AND
+         has_column_privilege('shares', col, 'INSERT'))
+       FROM (VALUES ('id'), ('input'), ('prompt'), ('voice')) AS required(col)) AS ready
 FROM pg_catalog.pg_proc p
 WHERE p.oid = to_regprocedure('public.fm_reserve(text,integer,integer)');
