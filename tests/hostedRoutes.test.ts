@@ -9,6 +9,8 @@ import { hostedRecording } from "../src/hosted/recording.ts";
 import { wavHeader } from "../src/lib/generateAudio.ts";
 import { DEFAULT_LIBRARY } from "../src/lib/library.ts";
 
+delete process.env.FM_APPROVED_LIMITS;
+delete process.env.VERCEL_ENV;
 Object.assign(process.env, {
   OPENAI_BASE_URL: "https://realtime.invalid/v1",
   FM_HOSTED: "1", FM_HOSTED_KEY: "example", FM_DAILY_LIMIT: "3", FM_WEEKLY_LIMIT: "2",
@@ -76,7 +78,8 @@ test("quota denials, unknown results and database failures never open a paid soc
   let result: string | null = "generation";
   t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
     assert.ok(typeof init.body === "string");
-    const { params } = JSON.parse(init.body);
+    const { params, query } = JSON.parse(init.body);
+    assert.match(query, /public\.fm_reserve\(\s*\$1::text,\s*\$2::integer,\s*\$3::integer\s*\)/);
     actions.push(params.slice(1));
     if (!result) throw new Error("private failure");
     return decision(result);

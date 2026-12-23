@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { neon } from "@neondatabase/serverless";
 import { preset, presetIds, recordingId } from "../src/hosted/cache.ts";
 import { hostedPolicy } from "../src/hosted/policy.ts";
 import { DEFAULT_LIBRARY } from "../src/lib/library.ts";
@@ -31,15 +33,30 @@ export async function checkPack() {
   console.log(`Verified ${presetIds.size} reviewed recordings.`);
 }
 
-if (import.meta.main) {
+export async function checkProduction(revision: string) {
   // Exercise the same policy parser as the API without reserving any quota.
   const request = new Request("https://www.openai.fm/", {
     headers: { "x-vercel-forwarded-for": "192.0.2.1" },
   });
-  const revision = process.argv[2];
+  const policy = hostedPolicy(request);
   if (process.env.VERCEL_ENV !== "production" || !/^[0-9a-f]{40}$/.test(revision) ||
-      process.env.VERCEL_GIT_COMMIT_SHA !== revision || !hostedPolicy(request)) {
+      process.env.VERCEL_GIT_COMMIT_SHA !== revision || !policy) {
     throw new Error("Invalid production settings or unexpected Git revision");
   }
+  try {
+    const sql = neon(policy.database, {
+      fetchOptions: { signal: AbortSignal.timeout(10_000), cache: "no-store", redirect: "error" },
+    });
+    const [row] = await sql.query(readFileSync(new URL("./check-usage.sql", import.meta.url), "utf8"));
+    if (row?.ready !== true) throw new Error();
+  } catch {
+    // Provider errors can include connection details. Keep them out of build logs.
+    throw new Error("Production quota storage check failed");
+  }
+  console.log("Verified production limits and database permissions.");
+}
+
+if (import.meta.main) {
+  await checkProduction(process.argv[2]);
   await checkPack();
 }

@@ -105,6 +105,8 @@ function simulate(t: TestContext, scenario: typeof scenarios[number]) {
       assert.equal(body.target, "production");
       assert.equal(body.gitMetadata.commitSha, revision);
       assert.equal(body.gitMetadata.remoteUrl, "https://github.com/openai/openai-fm");
+      assert.equal(body.projectSettings.buildCommand, `node scripts/production-pack.ts ${revision} && npm run build`);
+      assert.ok(body.files.some((f: { file: string }) => f.file === "scripts/check-usage.sql"));
       assert.equal(body.files.some((f: { file: string }) => f.file.includes(".env")), false);
       const recordings = body.files.filter((f: { file: string }) => f.file.startsWith("hosted-presets/"));
       assert.equal(recordings.length, Object.keys(pack.presets).length);

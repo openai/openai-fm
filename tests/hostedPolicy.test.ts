@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { hostedEnabled, hostedPolicy, reserve, retryAfter } from "../src/hosted/policy.ts";
 
+delete process.env.FM_APPROVED_LIMITS;
+delete process.env.VERCEL_ENV;
+
 const settings: Record<string, string> = {
   FM_HOSTED: "1", FM_HOSTED_KEY: "example", FM_DAILY_LIMIT: "3",
   FM_WEEKLY_LIMIT: "2", POSTGRES_URL: "postgres://user:pass@db-pooler.example.invalid/db",
@@ -55,6 +58,23 @@ test("reset is UTC midnight, or Monday midnight for downloads", () => {
   assert.equal(retryAfter("download", sunday), "1");
   assert.equal(retryAfter("download", monday), "604800");
   assert.equal(retryAfter("generation", monday), "86400");
+});
+
+test("a production pin cannot silently become a sample or be ignored outside the build", t => {
+  const original = process.env;
+  process.env = { NODE_ENV: "test", FM_APPROVED_LIMITS: "3/2", OPENAI_API_KEY: "fixture" };
+  t.after(() => { process.env = original; });
+  assert.equal(hostedEnabled(), true);
+  assert.equal(hostedPolicy(request()), null);
+  Object.assign(process.env, settings);
+  assert.ok(hostedPolicy(request()));
+  process.env.FM_DAILY_LIMIT = "30";
+  assert.equal(hostedPolicy(request()), null);
+  delete process.env.FM_APPROVED_LIMITS;
+  process.env.VERCEL_ENV = "preview";
+  assert.ok(hostedPolicy(request()));
+  process.env.VERCEL_ENV = "production";
+  assert.equal(hostedPolicy(request()), null);
 });
 
 test("storage failure and aborted admission fail closed without retries", async t => {
