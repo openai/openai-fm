@@ -6,7 +6,12 @@ import { test } from "node:test";
 import { generateAudio, realtimeAgent } from "../src/lib/generateAudio.ts";
 import { readingEvent } from "../src/lib/realtime.ts";
 
-const options = { input: "Hello?", prompt: "Slowly", voice: "marin" };
+const options = { input: "Hello?", prompt: "Slowly", voice: "ash" };
+const update = {
+  type: "session.update",
+  session: { type: "realtime", audio: { output: { voice: options.voice } } },
+};
+const confirmed = { type: "session.updated", session: update.session };
 
 test("Realtime tunnels HTTPS through the configured proxy and respects NO_PROXY", async (t) => {
   // Use the same loopback listener as the proxy and the destination. A tunnel
@@ -41,15 +46,15 @@ test("Realtime tunnels HTTPS through the configured proxy and respects NO_PROXY"
   assert.throws(() => realtimeAgent({ NODE_ENV: "test", HTTPS_PROXY: "socks://localhost" }), /Unsupported/);
 });
 
-function reading() {
+function connect() {
   const controller = new AbortController();
-  const sent: ReturnType<typeof readingEvent>[] = [];
+  const sent: unknown[] = [];
   const socket = new class extends EventEmitter {
     terminate() { this.emit("close"); }
   }();
   const rt = Object.assign(new EventEmitter(), {
     socket,
-    send(event: ReturnType<typeof readingEvent>) { sent.push(event); },
+    send(event: unknown) { sent.push(event); },
     close() { socket.emit("close"); },
   });
   const result = generateAudio(options, "mock", controller.signal, () => rt);
@@ -63,12 +68,23 @@ function reading() {
   return { controller, rt, socket, result, sent, message, delta, done };
 }
 
-test("one independent reading produces an ordered mono 24 kHz PCM WAV", async () => {
-  const { sent, result, delta, message, done } = reading();
-  assert.deepEqual(sent, [readingEvent(options)]);
-  const { response } = sent[0];
+function reading() {
+  const request = connect();
+  request.message(confirmed);
+  return request;
+}
+
+test("only a matching session update starts one reading with the selected voice", async () => {
+  const { sent, result, delta, message, done } = connect();
+  message({ type: "session.created", session: update.session });
+  assert.deepEqual(sent, [update]);
+  message(confirmed);
+  message(confirmed);
+  const request = readingEvent(options);
+  assert.deepEqual(sent, [update, request]);
+  const { response } = request;
   assert.equal(response.input[0].content[0].text, options.input);
-  assert.equal(response.audio.output.voice, "marin");
+  assert.equal(response.audio.output.voice, "ash");
   assert.match(response.instructions, /Slowly/);
   delta([1, 2]);
   delta([3, 4]);
@@ -83,6 +99,47 @@ test("one independent reading produces an ordered mono 24 kHz PCM WAV", async ()
   assert.equal(wav.readUInt16LE(34), 16);
   assert.equal(wav.readUInt32LE(40), 4);
   assert.deepEqual([...wav.subarray(44)], [1, 2, 3, 4]);
+});
+
+test("a missing or wrong session voice or premature audio fails before requesting a reading", async () => {
+  for (const event of [
+    { type: "session.updated" },
+    { type: "session.updated", session: { type: "realtime", audio: {} } },
+    { type: "session.updated", session: { type: "realtime", audio: { output: { voice: "marin" } } } },
+    { type: "response.output_audio.delta", delta: "AQI=" },
+  ]) {
+    const { sent, result, message } = connect();
+    message(event);
+    await assert.rejects(result, { status: 502, message: "Audio generation failed" });
+    message(confirmed);
+    assert.deepEqual(sent, [update]);
+  }
+});
+
+test("late acknowledgements cannot start cancelled, failed or timed-out readings", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const aborted = connect();
+  aborted.controller.abort();
+  await assert.rejects(aborted.result, { name: "AbortError" });
+  const failed = connect();
+  failed.message({ type: "error", error: { code: "rate_limit_exceeded" } });
+  await assert.rejects(failed.result, { status: 429 });
+  const expired = connect();
+  t.mock.timers.tick(60_000);
+  await assert.rejects(expired.result, { status: 504 });
+  for (const request of [aborted, failed, expired]) {
+    request.message(confirmed);
+    assert.deepEqual(request.sent, [update]);
+  }
+});
+
+test("session setup and audio generation share the same deadline", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { message, result } = connect();
+  t.mock.timers.tick(59_000);
+  message(confirmed);
+  t.mock.timers.tick(1_000);
+  await assert.rejects(result, { status: 504 });
 });
 
 test("no partial, empty, corrupt or oversized recordings escape", async () => {

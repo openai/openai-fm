@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { OpenAIRealtimeWebSocket } from "openai/realtime/websocket";
 import type { ResponseCreateEvent, ResponseDoneEvent } from "openai/resources/realtime/realtime";
 
-const request: ResponseCreateEvent = {
+const request = {
   "type": "response.create",
   "response": {
     "conversation": "none",
@@ -34,13 +34,22 @@ const request: ResponseCreateEvent = {
       }
     ]
   }
-};
+} satisfies ResponseCreateEvent;
+const voice = request.response.audio.output.voice;
 const rt = new OpenAIRealtimeWebSocket({ model: "gpt-realtime-2.1-mini" });
 const chunks: Buffer[] = [];
 const done = Promise.withResolvers<ResponseDoneEvent>();
 const timer = setTimeout(() => done.reject(new Error("Timed out")), 60_000);
 
-rt.on("session.created", () => rt.send(request));
+rt.once("session.created", () => {
+  rt.send({ type: "session.update", session: { type: "realtime", audio: { output: { voice } } } });
+});
+rt.once("session.updated", ({ session }) => {
+  if (session?.type !== "realtime" || session.audio?.output?.voice !== voice) {
+    return done.reject(new Error("Session voice mismatch"));
+  }
+  rt.send(request);
+});
 rt.on("response.output_audio.delta", ({ delta }) => {
   chunks.push(Buffer.from(delta, "base64"));
 });
