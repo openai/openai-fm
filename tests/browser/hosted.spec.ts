@@ -13,11 +13,14 @@ test("hosted default and download denial on a narrow screen", async ({ page }, i
   });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Marin" })).toHaveAttribute("data-selected", "");
-  await page.getByRole("button", { name: "Download" }).click();
+  const download = page.getByRole("button", { name: "Download" });
+  await download.press("Enter");
   const footer = page.locator("footer");
   await expect(footer.getByRole("alert")).toContainText("weekly download limit");
   await expect(footer.getByRole("link")).toHaveAttribute("href", /guides\/realtime/);
-  await footer.screenshot({ path: info.outputPath("quota.png") });
+  await expect(download).toBeFocused();
+  await expect(download).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath("quota.png") });
 });
 
 test("saved voices win over the hosted default for both link formats", async ({ page }) => {

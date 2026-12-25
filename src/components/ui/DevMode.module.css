@@ -3,6 +3,18 @@
   overflow: hidden;
   box-shadow: var(--shadow-textarea);
   border-radius: var(--radius-md);
+  border: 1px solid #828282;
+}
+
+.Container:focus-within {
+  outline: 3px solid #184fc5;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .Container:focus-within {
+    outline-color: Highlight;
+  }
 }
 
 @media (width < 768px) {

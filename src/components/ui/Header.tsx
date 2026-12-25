@@ -12,16 +12,28 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
 
   return (
     <header className="flex w-full max-w-(--page-max-width) mx-auto mb-12 md:mb-8">
-      <div className="grid grid-cols-12 gap-x-3">
+      <h1 className="sr-only">OpenAI.fm {devMode ? "code examples" : "voice editor"}</h1>
+      {!devMode && (
+        // A fragment link would replace the current share in the URL.
+        <button
+          type="button"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-30 focus:bg-white focus:p-3"
+          onClick={() => document.getElementById("input")?.focus()}
+        >
+          Skip to script
+        </button>
+      )}
+      <div className="grid w-full grid-cols-12 gap-x-3">
         <div className="col-span-2 order-1 mb-8 md:mb-0 relative top-[0.0875rem]">
           {devMode ? (
             <button
               type="button"
               aria-label="Back to voice editor"
-              className="block cursor-pointer"
+              className="block min-h-7 cursor-pointer"
               onClick={() => {
                 playToggle();
                 setDevMode(false);
+                document.getElementById("dev-mode")?.focus();
               }}
             >
               <Logo />
@@ -37,13 +49,13 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
               Check the recording against your script before sharing.
             </div>
             <a
-              className="uppercase hover:text-current/70 transition-colors inline-block"
+              className="inline-flex min-h-7 items-center uppercase hover:text-current/70 transition-colors"
               href="https://developers.openai.com/api/docs/guides/realtime"
               target="_blank"
               rel="noopener noreferrer"
             >
               <span className="flex items-center gap-x-1">
-                Start building
+                Start building<span className="sr-only"> (opens in a new tab)</span>
                 <External className="h-[.93rem] w-[.93rem]" />
               </span>
             </a>
@@ -66,6 +78,7 @@ export const Header = ({ devMode, setDevMode }: HeaderProps) => {
 const Logo = () => {
   return (
     <svg
+      aria-hidden="true"
       width="91"
       height="18"
       viewBox="0 0 91 18"

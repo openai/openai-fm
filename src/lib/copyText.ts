@@ -11,6 +11,7 @@ export async function copyText(
     // The user may have denied clipboard access. Try the legacy API.
   }
 
+  const previousFocus = document.activeElement;
   const textArea = document.createElement("textarea");
   textArea.value = text;
   textArea.style.position = "fixed";
@@ -26,5 +27,8 @@ export async function copyText(
     return false;
   } finally {
     textArea.remove();
+    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    }
   }
 }

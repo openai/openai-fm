@@ -41,9 +41,7 @@ const fmTheme = createTheme({
     { tag: t.className, color: "#bb3700" },
     { tag: t.definition(t.typeName), color: "#666666" },
     { tag: t.typeName, color: "#666666" },
-    { tag: t.angleBracket, color: "#00A67D" },
-    { tag: t.tagName, color: "#00A67D" },
-    { tag: t.attributeName, color: "#00A67D" },
+    { tag: [t.angleBracket, t.tagName, t.attributeName], color: "#00684e" },
   ],
 });
 
@@ -65,17 +63,18 @@ const editorTheme = EditorView.theme({
 const editorAttributes = EditorView.contentAttributes.of({
   tabindex: "0",
   "aria-label": "Code snippet",
+  "aria-readonly": "true",
 });
 
 export function DevMode({ code }: { code: string }) {
   const language = appStore.useState((state) => state.codeView);
   const picker = (
-    <div className="relative">
+    <div className="relative max-w-full">
       <select
         aria-label="Code language"
         value={language}
         onChange={(event) => appStore.setState({ codeView: event.target.value as Language })}
-        className="cursor-pointer appearance-none rounded-md bg-black/5 py-2 pl-3 pr-8 hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-foreground"
+        className="max-w-full cursor-pointer appearance-none rounded-md bg-black/5 py-2 pl-3 pr-8 hover:bg-black/10"
       >
         {Object.entries(languages).map(([id, label]) => (
           <option key={id} value={id}>

@@ -8,30 +8,21 @@ export const useAudioClip = (path: string) => {
       return;
     }
 
-    // Initialize the clip
-    const audio = new Audio(path);
-    audio.preload = "auto";
-
-    if (window.requestIdleCallback) {
-      window.requestIdleCallback(() => {
-        audio.load();
-      });
-    } else {
-      audio.load();
-    }
-    CLIPS[path] = audio;
+    // Audio(url) already preloads. A later load() can interrupt the first press.
+    CLIPS[path] = new Audio(path);
   }, [path]);
 
   return () => {
     const audio = CLIPS[path];
 
-    // Impossible
     if (!audio) {
       return;
     }
 
     audio.volume = 0.2;
     audio.currentTime = 0;
-    audio.play();
+    void audio.play().catch(() => {
+      // Button sounds are optional. The browser may block or interrupt them.
+    });
   };
 };
