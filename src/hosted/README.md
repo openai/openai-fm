@@ -18,6 +18,12 @@ Local examples only need `OPENAI_API_KEY`. Hosted mode is for a shared, metered 
 
 Use positive integers up to nine digits. Incomplete or conflicting settings disable new generation. With a sample key, even blank hosted variables must be unset. Failed reservations return 503. A denied allowance returns 429 with `Retry-After`. Both counters are reserved together for an initial download. Once admitted, failed or cancelled attempts can still count. Reusing an audio blob requires a separate download reservation. The allowance meters UI exports. Playback itself delivers audio to the client.
 
+Short-link writes require a valid hosted configuration and trusted ingress.
+Rate-limit writes to `/api/share` at ingress. They do not consume a generation
+or download allowance. If storage is unavailable, the browser falls back to
+a link containing the script, vibe and voice. `FM_PUBLIC_ORIGIN` only applies
+to the non-hosted sample.
+
 ## Bundle reviewed presets
 
 Run `node scripts/verify-hosted.ts --list` for the filenames corresponding to current readings. Place previously approved Marin recordings under `hosted-presets/` in the build directory, outside the public assets. Supply them through a trusted build step. They are ignored by Git. The expected format is the app’s canonical 24 kHz, 16-bit mono PCM WAV, with up to 4 MB of samples. Validate the contents by listening before release. Run `node scripts/verify-hosted.ts --local` to check all files before building. A changed model or reading event changes the filenames.

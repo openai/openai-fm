@@ -24,6 +24,7 @@ export default defineConfig({
       HOSTNAME: "127.0.0.1",
       PORT: "3100",
       OPENAI_API_KEY: "",
+      FM_PUBLIC_ORIGIN: "",
       POSTGRES_URL: "",
       FM_HOSTED: hosted ? "1" : "",
       FM_HOSTED_KEY: "",
