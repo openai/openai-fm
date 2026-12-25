@@ -40,9 +40,21 @@ async def generate():
     audio = bytearray()
     async with AsyncOpenAI() as client:
         async with client.realtime.connect(model="gpt-realtime-2.1-mini") as connection:
-            await connection.response.create(response=params)
+            voice = params["audio"]["output"]["voice"]
+            await connection.session.update(
+                session={"type": "realtime", "audio": {"output": {"voice": voice}}}
+            )
+            requested = False
             async for event in connection:
-                if event.type == "response.output_audio.delta":
+                if event.type == "session.updated" and not requested:
+                    session = event.session
+                    if session.type != "realtime" or not session.audio or not session.audio.output:
+                        raise RuntimeError("Missing session audio output")
+                    if session.audio.output.voice != voice:
+                        raise RuntimeError("Session voice mismatch")
+                    await connection.response.create(response=params)
+                    requested = True
+                elif event.type == "response.output_audio.delta":
                     audio.extend(base64.b64decode(event.delta))
                 elif event.type == "error":
                     raise RuntimeError(event.error.message)

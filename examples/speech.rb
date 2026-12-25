@@ -1,4 +1,4 @@
-# gem install openai:0.102.0 async-websocket:0.30.1
+# gem install openai:0.102.0 async-websocket:0.30.1 openssl:4.1.0
 # Set OPENAI_API_KEY, then run ruby speech.rb
 require "json"
 require "openai"
@@ -40,9 +40,16 @@ audio = +"".b
 completed = false
 Timeout.timeout(60) do
   client.realtime.connect(model: "gpt-realtime-2.1-mini") do |connection|
-    connection.response.create(**params)
+    voice = params.fetch(:audio).fetch(:output).fetch(:voice)
+    connection.session.update(type: :realtime, audio: { output: { voice: voice } })
+    requested = false
     connection.each do |event|
       case event
+      when OpenAI::Realtime::SessionUpdatedEvent
+        next if requested
+        raise "Session voice mismatch" unless event.session.audio&.output&.voice.to_s == voice
+        connection.response.create(**params)
+        requested = true
       when OpenAI::Realtime::ResponseAudioDeltaEvent
         audio << event.delta.unpack1("m0")
       when OpenAI::Realtime::RealtimeErrorEvent
