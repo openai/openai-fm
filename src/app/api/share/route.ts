@@ -1,15 +1,15 @@
 import { neon } from "@neondatabase/serverless";
-import { hostedEnabled } from "../../../hosted/policy.ts";
+import { hostedEnabled, hostedPolicy, unavailable } from "../../../hosted/policy.ts";
 import { sameOrigin } from "../../../hosted/request.ts";
 import { parseSavedSpeechOptions, parseSpeechOptions } from "../../../lib/speechOptions.ts";
 import { readSpeechBody } from "../readSpeechBody.ts";
 
 export async function POST(req: Request) {
-  if (hostedEnabled()) {
-    if (!sameOrigin(req)) return new Response(null, { status: 403 });
-    if (req.headers.get("content-type")?.split(";")[0] !== "application/json") {
-      return new Response(null, { status: 415 });
-    }
+  const hosted = hostedEnabled();
+  if (!sameOrigin(req, hosted)) return new Response(null, { status: 403 });
+  const type = req.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") {
+    return new Response(null, { status: 415 });
   }
   const data = await readSpeechBody(req)
     .then((body) => body && JSON.parse(body))
@@ -21,9 +21,14 @@ export async function POST(req: Request) {
 
   // The client can share settings in the URL when storage is unavailable.
   if (!process.env.POSTGRES_URL) return new Response(null, { status: 204 });
+  if (hosted && !hostedPolicy(req)) return unavailable();
 
   try {
-    const sql = neon(process.env.POSTGRES_URL);
+    const signal = AbortSignal.any([req.signal, AbortSignal.timeout(3000)]);
+    signal.throwIfAborted();
+    const sql = neon(process.env.POSTGRES_URL, {
+      fetchOptions: { signal, redirect: "error", cache: "no-store" },
+    });
     const { input, prompt, voice } = options;
     const id = crypto.randomUUID();
     await sql`INSERT INTO shares (id, input, prompt, voice) VALUES (${id}, ${input}, ${prompt}, ${voice});`;

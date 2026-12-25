@@ -50,6 +50,14 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
    npm run dev -- --hostname 127.0.0.1
    ```
 
+   The sample accepts generation and share requests on `localhost`, `127.0.0.1`
+   and `[::1]` at the server port. For another hostname or a TLS proxy, set
+   `FM_PUBLIC_ORIGIN` to the exact browser origin (for example,
+   `https://demo.example.com:8443`) without a path or trailing slash. This
+   replaces the loopback defaults. Preserve the public `Host` at the proxy.
+   Require authentication and spending controls before exposing a server
+   with credentials. Origin checks alone do not authenticate clients.
+
 5. **(Optional) Enable short share links**
 
    Without database storage, Share builds a link in the browser without
