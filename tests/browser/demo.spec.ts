@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { getCodeSnippet, languages, type Language } from "../../src/lib/codeSnippet";
+import { LIBRARY, VOICES } from "../../src/lib/library";
 import { snippetSources } from "../../src/lib/snippetSources";
 import { wavHeader } from "../../src/lib/generateAudio";
 
@@ -93,6 +94,44 @@ test("Play and pending Download share a single POST and edits invalidate it", as
   expect(requests).toHaveLength(2);
   await page.getByLabel("Script").fill("");
   await expect(button("Play")).toBeDisabled();
+});
+
+test("voice and vibe buttons expose the current selection", async ({ page }) => {
+  await page.goto("/");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const voices = VOICES.map((voice) => voice[0].toUpperCase() + voice.slice(1));
+  const vibes = Object.keys(LIBRARY);
+  // Read the attribute: getByRole's pressed: false also matches buttons without it.
+  const withState = async (options: string[], pressed: boolean) => {
+    const names = await page.locator(`[aria-pressed="${pressed}"]`).allTextContents();
+    return names.filter((name) => options.includes(name));
+  };
+  await expect.poll(() => withState(voices, true)).toHaveLength(1);
+  expect(await withState(voices, false)).toHaveLength(voices.length - 1);
+  const [initialVibe, ...extraVibes] = await withState(vibes, true);
+  expect(initialVibe).toBeDefined();
+  expect(extraVibes).toEqual([]);
+
+  await button("Marin").click();
+  await expect.poll(() => withState(voices, true)).toEqual(["Marin"]);
+  await button("Cedar").press("Enter");
+  await expect.poll(() => withState(voices, true)).toEqual(["Cedar"]);
+  expect(await withState(vibes, true)).toEqual([initialVibe]);
+
+  const [nextVibe] = await withState(vibes, false);
+  await button(nextVibe).press("Space");
+  await expect.poll(() => withState(vibes, true)).toEqual([nextVibe]);
+
+  // A custom direction no longer matches any preset.
+  await page.getByLabel("Vibe", { exact: true }).fill("Speak slowly.");
+  await expect.poll(() => withState(vibes, true)).toEqual([]);
+  expect(await withState(voices, true)).toEqual(["Cedar"]);
+
+  // Play, Download and Share are commands, not choices.
+  for (const name of ["Play", "Download", "Share"]) {
+    await expect(button(name)).not.toHaveAttribute("aria-pressed");
+  }
 });
 
 test("cancel and retry leave the player usable", async ({ page }) => {

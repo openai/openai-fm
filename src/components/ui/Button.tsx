@@ -11,6 +11,7 @@ interface ButtonBaseProps {
   disabled?: boolean;
   block?: boolean;
   "aria-label"?: string;
+  "aria-pressed"?: boolean;
 }
 
 type ButtonProps = ButtonBaseProps &
