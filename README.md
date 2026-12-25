@@ -20,7 +20,7 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 
 In code view, pick Python, TypeScript, C# (.NET), Java, Go, or Ruby to use an official OpenAI SDK. Choose cURL to call the running OpenAI.fm server’s `/api/generate` endpoint. The server handles the Realtime connection and keeps the API key. Each example writes `speech.wav`.
 
-The editor and Copy button use the same [runnable source files](examples/README.md). The app inserts the selected voice, script, and direction using the server’s request builder. See the [setup commands and SDK references](examples/README.md) to run or verify each example.
+Use Copy beside the language picker or in the footer to copy the full example. The editor and both buttons use the same [runnable source files](examples/README.md). The app inserts the selected voice, script, and direction using the server’s request builder. See the [setup commands and SDK references](examples/README.md) to run or verify each example.
 
 ## How to run
 

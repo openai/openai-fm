@@ -13,6 +13,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import clsx from "clsx";
 import { languages, type Language } from "@/lib/codeSnippet";
 import { appStore } from "@/lib/store";
+import { CodeCopyButton } from "../CodeCopyButton";
 import { Block } from "./Block";
 import s from "./DevMode.module.css";
 
@@ -90,8 +91,16 @@ export function DevMode({ code }: { code: string }) {
   );
 
   return (
-    <main className="flex-1 flex flex-col gap-3 w-full max-w-(--page-max-width) mx-auto">
-      <Block title="Code snippet" action={picker}>
+    <main className="@container flex-1 flex flex-col gap-3 w-full max-w-(--page-max-width) mx-auto">
+      <Block
+        title="Code snippet"
+        action={
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            {picker}
+            <CodeCopyButton key={code} code={code} inline />
+          </div>
+        }
+      >
         <div className={clsx(s.Container, "bg-screen")}>
           <CodeMirror
             key={language}
