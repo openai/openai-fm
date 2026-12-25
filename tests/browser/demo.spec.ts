@@ -235,8 +235,12 @@ test("the language picker displays and copies each example on a narrow screen", 
     expect(rendered).toContain(options.voice);
     expect(rendered).toContain(options.prompt);
     expect(rendered).toContain("🎙️");
-    await page.getByRole("button", { name: "Copy", exact: true }).click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+    for (const name of ["Copy", "Copy code"]) {
+      await page.evaluate(() => navigator.clipboard.writeText(""));
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+    }
+    await expect(page.getByRole("main").getByRole("button", { name: "Copied code" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
   await page.getByRole("button", { name: "Back to voice editor" }).press("Enter");
@@ -244,13 +248,23 @@ test("the language picker displays and copies each example on a narrow screen", 
   await expect(page.getByRole("switch", { name: "Show code" })).not.toBeChecked();
 });
 
-test("keyboard users can scroll a long example and tab out", async ({ page }) => {
+test("keyboard users can scroll a long example and tab out after a failed copy", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("switch", { name: "Show code" }).click();
   const picker = page.getByRole("combobox", { name: "Code language" });
   await picker.selectOption("go");
   await expect(page.locator(".cm-content")).toContainText("package main");
   await picker.press("Tab");
+  const copy = page.getByRole("button", { name: "Copy code" });
+  await expect(copy).toBeFocused();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Copy failed");
+  await expect(copy).toBeFocused();
+  await page.keyboard.press("Tab");
   const editor = page.getByRole("textbox", { name: "Code snippet" });
   await expect(editor).toBeFocused();
   await editor.press("PageDown");
