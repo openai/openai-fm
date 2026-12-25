@@ -95,10 +95,10 @@ export function DevMode({ code }: { code: string }) {
       <Block
         title="Code snippet"
         action={
-          <>
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
             {picker}
             <CodeCopyButton key={code} code={code} inline />
-          </>
+          </div>
         }
       >
         <div className={clsx(s.Container, "bg-screen")}>

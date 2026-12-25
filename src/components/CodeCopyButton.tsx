@@ -36,7 +36,7 @@ export const CodeCopyButton = ({ code, inline = false }: CodeCopyButtonProps) =>
         <p
           role="alert"
           className={inline
-            ? "order-last w-full text-right text-sm"
+            ? "order-last w-full [contain:inline-size] text-right text-sm"
             : "order-first col-span-full bg-background p-2 text-center text-sm"}
         >
           Copy failed. Select the code and copy it manually.
@@ -44,12 +44,12 @@ export const CodeCopyButton = ({ code, inline = false }: CodeCopyButtonProps) =>
       )}
       <Button
         color={inline ? "default" : "secondary"}
-        className={inline ? "size-10 flex-none p-0 @sm:w-28" : undefined}
+        className={inline ? "size-10 flex-none p-0 @min-[25rem]:w-28" : undefined}
         aria-label={inline ? `${label} code` : label}
         onClick={handleCopy}
       >
         <Icon className={inline ? "size-6" : undefined} />
-        <span className={inline ? "hidden @sm:inline" : "uppercase hidden @[50rem]:inline pr-3"}>
+        <span className={inline ? "hidden @min-[25rem]:inline" : "uppercase hidden @[50rem]:inline pr-3"}>
           {label}
         </span>
       </Button>

@@ -248,7 +248,26 @@ test("the language picker displays and copies each example on a narrow screen", 
   await expect(page.getByRole("switch", { name: "Show code" })).not.toBeChecked();
 });
 
+test("inline Copy stays beside the language picker across screen sizes", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("switch", { name: "Show code" }).click();
+  const picker = page.getByRole("combobox", { name: "Code language" });
+  const copy = page.getByRole("button", { name: "Copy code" });
+  await picker.selectOption("ts");
+  await page.evaluate(async () => { await document.fonts.ready; });
+  for (const width of [320, 371, 375, 384, 385, 390, 667, 768, 1280]) {
+    await page.setViewportSize({ width, height: 667 });
+    const select = await picker.boundingBox();
+    const button = await copy.boundingBox();
+    if (!select || !button) throw new Error(`Missing code controls at ${width}px`);
+    expect(button.x).toBeGreaterThanOrEqual(select.x + select.width);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+    expect(Math.abs(button.y - select.y)).toBeLessThan(2);
+  }
+});
+
 test("keyboard users can scroll a long example and tab out after a failed copy", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
   await page.getByRole("switch", { name: "Show code" }).click();
   const picker = page.getByRole("combobox", { name: "Code language" });
@@ -257,6 +276,7 @@ test("keyboard users can scroll a long example and tab out after a failed copy",
   await picker.press("Tab");
   const copy = page.getByRole("button", { name: "Copy code" });
   await expect(copy).toBeFocused();
+  const before = await copy.boundingBox();
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", { value: undefined });
     document.execCommand = () => false;
@@ -264,6 +284,7 @@ test("keyboard users can scroll a long example and tab out after a failed copy",
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Copy failed");
   await expect(copy).toBeFocused();
+  expect(await copy.boundingBox()).toEqual(before);
   await page.keyboard.press("Tab");
   const editor = page.getByRole("textbox", { name: "Code snippet" });
   await expect(editor).toBeFocused();
