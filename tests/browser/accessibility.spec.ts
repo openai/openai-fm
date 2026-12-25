@@ -91,6 +91,24 @@ test("shuffle and refresh announce the new choice and preserve edited text", asy
   await expect(button(page, "Reset")).toHaveCount(0);
 });
 
+test("blocked button sounds do not interrupt keyboard navigation", async ({ page }) => {
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () =>
+      Promise.reject(new DOMException("Sound blocked", "NotAllowedError"));
+  });
+  await page.goto("/");
+  const cedar = button(page, "Cedar");
+  await cedar.press("Space");
+  await expect(cedar).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("switch").press("Space");
+  await expect(page.getByRole("textbox", { name: "Code snippet" })).toBeVisible();
+  await button(page, "Back to voice editor").press("Enter");
+  await expect(cedar).toHaveAttribute("aria-pressed", "true");
+  expect(errors).toEqual([]);
+});
+
 test("the share dialog traps focus and restores it on Escape, close and copy", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 220 });
   await page.goto("/");
