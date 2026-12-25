@@ -114,6 +114,7 @@ const Board = () => {
                     });
                   }}
                   selected={newVoice === voice}
+                  aria-pressed={newVoice === voice}
                   className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 xl:aspect-square min-h-[60px] max-h-[100px] flex-col items-start justify-between relative"
                 >
                   <span>
@@ -157,6 +158,7 @@ const Board = () => {
                   color="default"
                   onClick={() => handlePresetSelect(entry.name)}
                   selected={selectedEntry?.name === entry.name}
+                  aria-pressed={selectedEntry?.name === entry.name}
                   className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 min-h-[60px] max-h-[100px] flex-col items-start justify-between relative"
                 >
                   <span className="break-words pr-1">{entry.name}</span>
