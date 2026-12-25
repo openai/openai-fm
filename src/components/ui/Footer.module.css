@@ -1,15 +1,18 @@
 .Footer {
-  position: fixed;
+  position: sticky;
   bottom: 0;
-  right: 0;
-  left: 0;
   z-index: 20;
   border-top: 1px solid transparent;
-  background: #ececec70;
-  backdrop-filter: blur(2rem);
-  -webkit-backdrop-filter: blur(2rem);
+  background: var(--background);
   font-size: 1.125rem;
   transition: border 0.2s ease;
+}
+
+/* Keep the whole editor reachable in landscape and at high zoom. */
+@media (height < 26rem) {
+  .Footer {
+    position: static;
+  }
 }
 
 [data-scrollable="true"] .Footer {

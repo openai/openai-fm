@@ -41,7 +41,13 @@ export default function TtsPage({
   return (
     <div
       data-scrollable={isScrollable}
-      className="flex flex-col gap-x-3 min-h-screen px-5 pt-6 pb-32 md:pb-24 selection:bg-primary/20"
+      onFocusCapture={(event) => {
+        // Native Tab navigation can leave a partially visible field under the footer.
+        if (event.target.matches("main :focus-visible, header a:focus-visible")) {
+          event.target.scrollIntoView({ block: "nearest" });
+        }
+      }}
+      className="flex flex-col gap-x-3 min-h-screen px-5 pt-6 selection:bg-primary/20"
     >
       <Header devMode={devMode} setDevMode={setDevMode} />
       {code !== undefined ? <DevMode code={code} /> : <Board />}
@@ -51,6 +57,7 @@ export default function TtsPage({
 }
 
 const Board = () => {
+  const [announcement, setAnnouncement] = useState("");
   const previousVoice = appStore.useState((state) => state.previousVoice);
   const voice = appStore.useState((state) => state.voice);
   const input = appStore.useState((state) => state.input);
@@ -61,6 +68,7 @@ const Board = () => {
 
   const handleRefreshLibrarySet = () => {
     const nextSet = getRandomLibrarySet();
+    setAnnouncement(`New vibes. ${nextSet[0].name} selected.`);
 
     appStore.setState((draft) => {
       draft.librarySet = nextSet;
@@ -77,6 +85,7 @@ const Board = () => {
 
   const handlePresetSelect = (name: string) => {
     const entry = LIBRARY[name];
+    setAnnouncement("");
 
     appStore.setState((draft) => {
       // When the user has changes, don't update the script.
@@ -90,7 +99,8 @@ const Board = () => {
   };
 
   return (
-    <main className="flex-1 flex flex-col gap-x-3 w-full max-w-(--page-max-width) mx-auto">
+    <main className="@container flex-1 flex flex-col gap-x-3 w-full max-w-(--page-max-width) mx-auto">
+      <span className="sr-only" aria-live="polite">{announcement}</span>
       <div className="flex flex-row">
         <Block title="Voice">
           {previousVoice && (
@@ -98,59 +108,58 @@ const Board = () => {
               The shared voice {previousVoice} is unavailable. Using {voice} instead.
             </p>
           )}
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-11 gap-3">
+          <fieldset
+            aria-label="Voice choices"
+            className="grid min-w-0 grid-cols-1 @[13rem]:grid-cols-2 @[19rem]:grid-cols-3 @[42rem]:grid-cols-4 @[52rem]:grid-cols-6 @[88rem]:grid-cols-11 gap-3"
+          >
             {VOICES.map((newVoice) => (
-              <div
-                key={newVoice}
-                className="relative"
-              >
-                <Button
-                  block
-                  color="default"
-                  onClick={() => {
-                    appStore.setState((draft) => {
-                      draft.voice = newVoice;
-                      draft.previousVoice = undefined;
-                    });
-                  }}
-                  selected={newVoice === voice}
-                  aria-pressed={newVoice === voice}
-                  className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 xl:aspect-square min-h-[60px] max-h-[100px] flex-col items-start justify-between relative"
-                >
-                  <span>
-                    {newVoice[0].toUpperCase()}
-                    {newVoice.substring(1)}
-                  </span>
-                  <div className="absolute left-[0.93rem] bottom-[0.93rem]">
-                    <ButtonLED />
-                  </div>
-                </Button>
-              </div>
-            ))}
-            <div className="flex">
               <Button
+                key={newVoice}
                 block
-                color="neutral"
+                color="default"
                 onClick={() => {
-                  const randomVoice = getRandomVoice(voice);
+                  setAnnouncement("");
                   appStore.setState((draft) => {
-                    draft.voice = randomVoice;
+                    draft.voice = newVoice;
                     draft.previousVoice = undefined;
                   });
                 }}
-                className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 xl:aspect-square max-h-[100px]"
-                aria-label="Select random voice"
+                selected={newVoice === voice}
+                aria-pressed={newVoice === voice}
+                className="flex-col items-start justify-between text-left"
               >
-                <Shuffle />
+                <span>
+                  {newVoice[0].toUpperCase()}
+                  {newVoice.substring(1)}
+                </span>
+                <ButtonLED />
               </Button>
-            </div>
-          </div>
+            ))}
+            <Button
+              block
+              color="neutral"
+              onClick={() => {
+                const randomVoice = getRandomVoice(voice);
+                setAnnouncement(`Voice selected. ${randomVoice}.`);
+                appStore.setState((draft) => {
+                  draft.voice = randomVoice;
+                  draft.previousVoice = undefined;
+                });
+              }}
+              aria-label="Select random voice"
+            >
+              <Shuffle />
+            </Button>
+          </fieldset>
         </Block>
       </div>
-      <div className="flex flex-col md:flex-row gap-3">
+      <div className="flex flex-col @[52rem]:flex-row gap-3">
         <Block title="Vibe">
           <div className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <fieldset
+              aria-label="Vibe presets"
+              className="grid min-w-0 grid-cols-1 @[16rem]:grid-cols-2 @[42rem]:grid-cols-3 @[52rem]:grid-cols-2 @[70rem]:grid-cols-3 gap-3"
+            >
               {librarySet.map((entry) => (
                 <Button
                   key={entry.name}
@@ -159,51 +168,53 @@ const Board = () => {
                   onClick={() => handlePresetSelect(entry.name)}
                   selected={selectedEntry?.name === entry.name}
                   aria-pressed={selectedEntry?.name === entry.name}
-                  className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 min-h-[60px] max-h-[100px] flex-col items-start justify-between relative"
+                  className="flex-col items-start justify-between text-left"
                 >
-                  <span className="break-words pr-1">{entry.name}</span>
-                  <div className="absolute left-[0.93rem] bottom-[0.93rem]">
-                    <ButtonLED />
-                  </div>
+                  <span className="wrap-anywhere">{entry.name}</span>
+                  <ButtonLED />
                 </Button>
               ))}
               <Button
                 block
                 color="neutral"
                 onClick={handleRefreshLibrarySet}
-                className="aspect-4/3 sm:aspect-2/1 lg:aspect-2.5/1 min-h-[60px] max-h-[100px]"
                 aria-label="Generate new list of vibes"
               >
                 <Regenerate />
               </Button>
-            </div>
+            </fieldset>
             <textarea
               id="prompt"
               aria-label="Vibe"
+              aria-describedby="prompt-limit"
               rows={8}
               maxLength={MAX_PROMPT_LENGTH}
-              className="w-full resize-none outline-none focus:outline-none bg-screen p-4 rounded-lg shadow-textarea text-[16px] md:text-[14px]"
+              className="w-full resize-y bg-screen p-4 rounded-lg shadow-textarea text-[max(1rem,16px)] md:text-base"
               value={prompt}
               onChange={({ target }) => {
+                setAnnouncement(target.value.length === MAX_PROMPT_LENGTH ? "Vibe character limit reached." : "");
                 appStore.setState((draft) => {
                   draft.selectedEntry = null;
                   draft.prompt = target.value;
                 });
               }}
             />
+            <span className="sr-only" id="prompt-limit">{MAX_PROMPT_LENGTH} character limit</span>
           </div>
         </Block>
         <Block title="Script">
-          <div className="relative flex flex-col h-full w-full">
+          <div className="flex flex-col h-full w-full">
             <textarea
               id="input"
               aria-label="Script"
+              aria-describedby="script-count"
               rows={8}
               maxLength={MAX_INPUT_LENGTH}
-              className="w-full h-full min-h-[220px] resize-none outline-none focus:outline-none bg-screen p-4 rounded-lg shadow-textarea text-[16px] md:text-[14px]"
+              className="w-full h-full min-h-[220px] resize-y bg-screen p-4 rounded-lg shadow-textarea text-[max(1rem,16px)] md:text-base"
               value={input}
               onChange={({ target }) => {
                 const nextValue = target.value;
+                setAnnouncement(nextValue.length === MAX_INPUT_LENGTH ? "Script character limit reached." : "");
 
                 appStore.setState((draft) => {
                   draft.inputDirty =
@@ -212,23 +223,27 @@ const Board = () => {
                 });
               }}
             />
-            {inputDirty && (
-              <button
-                type="button"
-                className="absolute bottom-[-27px] sm:bottom-3 left-4 z-10 cursor-pointer uppercase hover:text-current/70 transition-colors"
-                onClick={() => {
-                  appStore.setState((draft) => {
-                    draft.inputDirty = false;
-                    draft.input = selectedEntry?.input ?? input;
-                  });
-                }}
-              >
-                Reset
-              </button>
-            )}
-            <span className="absolute bottom-3 right-4 z-10 opacity-30 hidden sm:block">
-              {input.length}
-            </span>
+            <div className="mt-2 flex min-h-7 flex-wrap items-center gap-x-2">
+              {inputDirty && selectedEntry && (
+                <button
+                  type="button"
+                  className="min-h-7 cursor-pointer uppercase underline underline-offset-2"
+                  onClick={() => {
+                    appStore.setState((draft) => {
+                      draft.inputDirty = false;
+                      draft.input = selectedEntry.input;
+                    });
+                    setAnnouncement("");
+                    document.getElementById("input")?.focus();
+                  }}
+                >
+                  Reset
+                </button>
+              )}
+              <span id="script-count" className="ml-auto text-current/75">
+                {input.length} / {MAX_INPUT_LENGTH}<span className="sr-only"> characters</span>
+              </span>
+            </div>
           </div>
         </Block>
       </div>

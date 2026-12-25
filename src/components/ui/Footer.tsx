@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Cross2Icon } from "@radix-ui/react-icons";
 import { Docs, Download } from "./Icons";
 import { Button } from "./Button";
 import s from "./Footer.module.css";
@@ -9,8 +10,8 @@ import { ShareButton } from "../ShareButton";
 
 export const FooterWrapper = ({ children }: { children: ReactNode }) => {
   return (
-    <footer className={`${s.Footer} py-3 px-6`}>
-      <div className="relative w-full max-w-(--page-max-width) m-auto">
+    <footer className={`${s.Footer} -mx-5 py-3 px-6`}>
+      <div className="@container relative w-full max-w-(--page-max-width) m-auto">
         {children}
       </div>
     </footer>
@@ -28,6 +29,11 @@ export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
   const downloadLabel = recording.downloading ? "Cancel" : "Download";
   return (
     <FooterWrapper>
+      <span className="sr-only" aria-live="polite">
+        {recording.playback === "loading" && "Generating audio."}
+        {recording.playback === "playing" && "Playing audio."}
+        {recording.downloading && " Preparing download."}
+      </span>
       {recording.error && (
         <div role="alert" className="mb-2 rounded bg-[#ececec] p-1 text-sm text-center">
           {recording.error}
@@ -46,8 +52,8 @@ export const Footer = ({ hosted, code, shortLinksEnabled }: FooterProps) => {
             aria-label={recording.downloading ? "Cancel download" : "Download"}
             disabled={recording.empty}
           >
-            <Download />
-            <span className="uppercase hidden md:inline pr-3">{downloadLabel}</span>
+            {recording.downloading ? <Cross2Icon aria-hidden width={32} height={32} /> : <Download />}
+            <span className="uppercase hidden @[50rem]:inline pr-3">{downloadLabel}</span>
           </Button>
         )}
         {code !== undefined ? (
@@ -72,7 +78,7 @@ const DocsLink = () => {
     >
       <Docs />
 
-      <span className="uppercase hidden md:inline pr-3">Docs</span>
+      <span className="uppercase hidden @[50rem]:inline pr-3">Docs</span>
     </Button>
   );
 };

@@ -4,8 +4,9 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    flex-wrap: wrap;
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     border-radius: var(--radius-md);
     padding: 12px;
     background: #f4f4f4;
@@ -24,10 +25,13 @@
 
   .Button[data-block] {
     width: 100%;
+    min-height: clamp(64px, 20vw, 100px);
+    border: 1px solid #797979;
   }
 
-  .Button[data-disabled] {
+  .Button:disabled {
     cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .Button:active,
@@ -42,7 +46,7 @@
 
   /* Primary */
   .Button[data-color="primary"] {
-    color: #fff;
+    color: #171717;
     background: var(--primary);
     box-shadow: inset 1px 1px 1px #ffffffd4, inset -1px -1px 1px #0000003b,
       0.444584px 0.444584px 0.628737px -1px #00000042,
@@ -108,7 +112,7 @@
 
   /* Neutral */
   .Button[data-color="neutral"] {
-    color: #fff;
+    color: #222;
     background: #aaa;
     box-shadow: inset 1px 1px 1px #ffffffc2, inset -1px -1px 1px #0000003b,
       0.444584px 0.444584px 0.628737px -1px #00000042,
@@ -131,8 +135,9 @@
   /* LED Indicator */
   .LED {
     display: block;
-    width: 7px;
-    height: 7px;
+    width: 12px;
+    height: 12px;
+    border: 1px solid #777;
     border-radius: 100%;
     background-color: rgba(0, 0, 0, 0.1);
     box-shadow: inset 1px 1px 2px #0000001c, 0 1px 0 0px #ffffff30;
@@ -140,6 +145,34 @@
   }
 
   .Button[data-selected] .LED {
-    background: var(--primary);
+    border: 0;
+    background: #c43700;
+    box-shadow: none;
+  }
+
+  .Button[data-selected] .LED::after {
+    content: "";
+    display: block;
+    width: 5px;
+    height: 8px;
+    margin: 1px 0 0 4px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  @media (forced-colors: active) {
+    .Button {
+      border: 1px solid ButtonText;
+    }
+
+    .Button[aria-pressed="true"] {
+      border: 3px double Highlight;
+    }
+
+    .Button:disabled {
+      border-color: GrayText;
+      opacity: 1;
+    }
   }
 }

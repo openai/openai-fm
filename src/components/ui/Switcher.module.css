@@ -4,14 +4,14 @@
   height: 25px;
   border-radius: 100px;
   box-shadow: inset 0 1px 2px #00000026, 0 1px 0 0 #ffffff40;
-  background: rgba(0, 0, 0, 0.08);
+  background: #737373;
   cursor: pointer;
   transition: background-color 0.25s ease;
   user-select: none;
 }
 
 .Track[data-state="checked"] {
-  background: var(--primary);
+  background: #c43700;
 }
 
 .Thumb {
@@ -35,4 +35,15 @@
 
 .Track[data-state="checked"] .Thumb {
   transform: translateX(19px);
+}
+
+@media (forced-colors: active) {
+  .Track:not(:focus-visible) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  .Thumb {
+    border: 3px solid ButtonText;
+  }
 }

@@ -23,15 +23,16 @@ export const CodeCopyButton = ({ code }: { code: string }) => {
 
   return (
     <>
+      <span aria-live="polite" className="sr-only">{copied && "Code copied."}</span>
       {status === "failed" && (
-        <p role="alert" className="absolute bottom-full mb-2 w-full bg-background p-2 text-center text-sm">
+        <p role="alert" className="order-first col-span-full bg-background p-2 text-center text-sm">
           Copy failed. Select the code above and copy it manually.
         </p>
       )}
       <Button color="secondary" aria-label={label} onClick={handleCopy}>
         <span className="flex gap-2 items-center justify-center">
           {copied ? <Check /> : <Copy />}
-          <span className="uppercase hidden md:inline pr-3">{label}</span>
+          <span className="uppercase hidden @[50rem]:inline pr-3">{label}</span>
         </span>
       </Button>
     </>

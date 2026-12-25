@@ -31,8 +31,11 @@
 }
 
 html {
-  font-size: 14px;
-  line-height: 130%;
+  font-size: 87.5%;
+  line-height: 1.3;
+  /* Reserve the sticky controls, their padding and the keyboard focus ring. */
+  --footer-space: clamp(96px, 7rem, 132px);
+  scroll-padding-block: 8px var(--footer-space);
 }
 
 body {
@@ -53,4 +56,40 @@ body {
 svg {
   display: block;
   flex-shrink: 0;
+}
+
+textarea, select {
+  border: 1px solid #797979;
+}
+
+html:has(footer [role="alert"]) {
+  --footer-space: max(180px, 12rem);
+}
+
+@media (height < 26rem) {
+  html, html:has(footer [role="alert"]) {
+    --footer-space: 8px;
+  }
+}
+
+main textarea {
+  max-height: max(220px, 100dvh - var(--footer-space) - 16px);
+}
+
+:focus-visible {
+  outline: 3px solid #184fc5;
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

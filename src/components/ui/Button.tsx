@@ -1,80 +1,58 @@
-import { useAudioClip } from "@/hooks/useAudioClip";
 import clsx from "clsx";
-import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
+import type { AriaAttributes, MouseEvent, ReactNode } from "react";
+import { useAudioClip } from "@/hooks/useAudioClip";
 import s from "./Button.module.css";
 
-interface ButtonBaseProps {
+interface ButtonBaseProps extends AriaAttributes {
   children: ReactNode;
   className?: string;
   color?: "primary" | "secondary" | "tertiary" | "neutral" | "default";
   selected?: boolean;
-  disabled?: boolean;
   block?: boolean;
-  "aria-label"?: string;
-  "aria-pressed"?: boolean;
 }
 
-type ButtonProps = ButtonBaseProps &
-  (
-    | {
-        onClick: (evt: MouseEvent) => void;
-        href?: undefined;
-      }
-    | {
-        href: string;
-        target?: "_blank";
-        onClick?: (evt: MouseEvent) => void;
-      }
-  );
+type ButtonProps = ButtonBaseProps & (
+  | { onClick: (evt: MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; href?: undefined }
+  | { href: string; onClick?: never; disabled?: never }
+);
 
 export const Button = ({
   children,
   onClick,
-  className = "",
+  className,
   selected = false,
-  disabled = false,
-  block = false,
+  disabled,
+  block,
   color = "neutral",
   href,
-  ...restProps
+  ...aria
 }: ButtonProps) => {
-  const TagName = href ? "a" : "div";
   const playPressed = useAudioClip("/pressed.wav");
-
-  const handleClick = (evt: MouseEvent) => {
-    if (!selected) {
-      playPressed();
-    }
-    onClick?.(evt);
+  const props = {
+    ...aria,
+    className: clsx(s.Button, className),
+    "data-color": color,
+    "data-block": block ? "" : undefined,
+    "data-selected": selected ? "" : undefined,
   };
 
-  const handleKeydown = (evt: KeyboardEvent) => {
-    if (!href && ["Enter", " "].includes(evt.key)) {
-      evt.preventDefault();
-      onClick?.(evt as unknown as MouseEvent);
-    }
-  };
+  if (href !== undefined) {
+    return <a {...props} href={href} onClick={playPressed}>{children}</a>;
+  }
 
   return (
-    <TagName
-      className={clsx(s.Button, className)}
-      data-color={color}
-      data-block={block ? "" : undefined}
-      data-selected={selected ? "" : undefined}
-      data-disabled={disabled ? "" : undefined}
-      onKeyDown={disabled ? undefined : handleKeydown}
-      onClick={disabled ? undefined : handleClick}
-      href={href}
-      role="button"
-      aria-disabled={disabled}
-      tabIndex={disabled ? -1 : 0}
-      {...restProps}
+    <button
+      {...props}
+      type="button"
+      disabled={disabled}
+      onClick={(event) => {
+        if (!selected) playPressed();
+        onClick(event);
+      }}
     >
       {children}
-    </TagName>
+    </button>
   );
 };
 
-export const ButtonLED = () => {
-  return <span className={s.LED} />;
-};
+export const ButtonLED = () => <span aria-hidden="true" className={s.LED} />;
