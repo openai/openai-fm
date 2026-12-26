@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { POST } from "../src/app/api/generate/route.ts";
 
 // These cases must never send a request, even with a real local environment.
-for (const key of ["FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "FM_APPROVED_LIMITS", "OPENAI_API_KEY", "POSTGRES_URL"]) {
+for (const key of ["FM_PUBLIC_ORIGIN", "FM_HOSTED", "FM_HOSTED_KEY", "FM_DAILY_LIMIT", "FM_WEEKLY_LIMIT", "FM_APPROVED_LIMITS", "OPENAI_API_KEY", "POSTGRES_URL"]) {
   delete process.env[key];
 }
 // A developer's ws:// override would bypass the mocked HTTPS transport.
@@ -21,6 +21,25 @@ function post(body: BodyInit, headers?: HeadersInit) {
     })
   );
 }
+
+test("reject unexpected origins before reading the script or contacting the provider", async t => {
+  const provider = t.mock.method(https, "request", () => { throw new Error("unexpected request"); });
+  process.env.OPENAI_API_KEY = "mock";
+  t.after(() => { delete process.env.OPENAI_API_KEY; });
+  for (const origin of ["null", "", "http://elsewhere.invalid", "https://localhost",
+    "http://localhost:3001", "http://localhost/", "http://localhost, http://localhost"]) {
+    for (const site of [undefined, "same-origin", "none"]) {
+      const req = new Request("http://localhost/api/generate", {
+        method: "POST",
+        body: new URLSearchParams(options),
+        headers: { origin, ...(site && { "sec-fetch-site": site }) },
+      });
+      assert.equal((await POST(req)).status, 403, origin);
+      assert.equal(req.bodyUsed, false);
+    }
+  }
+  assert.equal(provider.mock.callCount(), 0);
+});
 
 test("only accept same-origin, bounded URL-encoded generation parameters", async () => {
   assert.equal((await post("script")).status, 415);

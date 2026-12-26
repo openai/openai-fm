@@ -71,6 +71,23 @@ test("cross-origin, invalid or untrusted requests cannot reach storage", async t
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test("hosted share writes require working ingress and policy without spending audio quota", async t => {
+  const storage = t.mock.method(globalThis, "fetch", async (_url: string, _init: RequestInit) =>
+    Response.json({ fields: [], rows: [] }));
+  const write = (ip: string) => share(request(JSON.stringify(options), {
+    "content-type": "application/json", "x-vercel-forwarded-for": ip,
+  }));
+  assert.equal((await write("")).status, 503);
+  assert.equal(storage.mock.callCount(), 0);
+  assert.equal((await write("192.0.2.1")).status, 200);
+  assert.equal(storage.mock.callCount(), 1);
+  const init = storage.mock.calls[0].arguments[1];
+  assert.ok(init);
+  assert.match(String(init.body), /INSERT INTO shares/);
+  assert.equal(init.redirect, "error");
+  assert.ok(init.signal instanceof AbortSignal);
+});
+
 test("quota denials, unknown results and database failures never open a paid socket", async t => {
   const socket = t.mock.method(https, "request", () => { throw new Error(); });
   const log = t.mock.method(console, "info", () => {});

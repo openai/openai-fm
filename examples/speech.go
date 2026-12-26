@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"log"
 	"os"
@@ -65,9 +66,17 @@ func generate() error {
 	}
 	defer conn.Close()
 
-	if err := conn.SendRaw(ctx, []byte(request)); err != nil {
+	var reading realtime.ResponseCreateEventParam
+	if err := json.Unmarshal([]byte(request), &reading); err != nil {
 		return err
 	}
+	voice := reading.Response.Audio.Output.Voice.OfString.Value
+	session := realtime.RealtimeSessionCreateRequestParam{}
+	session.Audio.Output.Voice.OfString = openai.String(voice)
+	if err := conn.Send(ctx, realtime.RealtimeClientEventParamOfSessionUpdate(session)); err != nil {
+		return err
+	}
+	requested := false
 	var audio []byte
 	for {
 		event, err := conn.Recv(ctx)
@@ -75,6 +84,18 @@ func generate() error {
 			return err
 		}
 		switch update := event.AsAny().(type) {
+		case realtime.SessionUpdatedEvent:
+			if requested {
+				continue
+			}
+			confirmed := update.Session.AsRealtimeSessionCreateRequest()
+			if confirmed.Audio.Output.Voice.AsString() != voice {
+				return errors.New("session voice mismatch")
+			}
+			if err := conn.SendRaw(ctx, []byte(request)); err != nil {
+				return err
+			}
+			requested = true
 		case realtime.ResponseAudioDeltaEvent:
 			chunk, err := base64.StdEncoding.DecodeString(update.Delta)
 			if err != nil {

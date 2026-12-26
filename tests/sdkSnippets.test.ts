@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
 import { WebSocketServer } from "ws";
@@ -15,7 +15,7 @@ import { sample, snippetSources } from "../src/lib/snippetSources.ts";
 import { readingEvent, REALTIME_MODEL } from "../src/lib/realtime.ts";
 
 // Exercise the installed SDK and standalone examples without a key or internet access.
-test("the server and TypeScript example send the same request and write the same WAV", async (t) => {
+test("the server and copied TypeScript confirm the selected voice before reading", async (t) => {
   const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
   t.after(() => {
     for (const client of server.clients) client.terminate();
@@ -25,10 +25,18 @@ test("the server and TypeScript example send the same request and write the same
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   const baseURL = `ws://127.0.0.1:${address.port}/v1`;
+  const options = { ...sample, voice: "ash" };
+  const session = (voice: string) => ({ type: "realtime", audio: { output: { voice } } });
+  let confirmedVoice = options.voice;
   const requests: unknown[] = [];
   server.on("connection", (socket, request) => {
     socket.on("message", (data) => {
-      requests.push([request.url, JSON.parse(data.toString())]);
+      const event = JSON.parse(data.toString());
+      requests.push([request.url, event]);
+      if (event.type === "session.update") {
+        socket.send(JSON.stringify({ type: "session.updated", session: session(confirmedVoice) }));
+        return;
+      }
       for (const delta of ["AQI=", "AwQ="]) {
         socket.send(JSON.stringify({ type: "response.output_audio.delta", delta }));
       }
@@ -48,20 +56,30 @@ test("the server and TypeScript example send the same request and write the same
   const previous = process.env;
   process.env = env;
   try {
-    const result = await generateAudio(sample, "test", AbortSignal.timeout(5000));
+    const result = await generateAudio(options, "test", AbortSignal.timeout(5000));
     assert.deepEqual(result, expected);
   } finally {
     process.env = previous;
   }
 
-  const cwd = await mkdtemp(join(tmpdir(), "fm-example-"));
+  // Run a non-default selection with access to the repo's installed SDK.
+  const cwd = await mkdtemp(join(process.cwd(), ".fm-example-"));
   t.after(() => rm(cwd, { recursive: true, force: true }));
-  await promisify(execFile)(process.execPath, [
-    "--experimental-strip-types", resolve("examples/speech.mts"),
+  await writeFile(join(cwd, "speech.mts"), getCodeSnippet("ts", options, snippetSources));
+  const runExample = () => promisify(execFile)(process.execPath, [
+    "--experimental-strip-types", "speech.mts",
   ], { cwd, env, timeout: 10000 });
+  await runExample();
   assert.deepEqual(await readFile(join(cwd, "speech.wav")), expected);
-  const request = [`/v1/realtime?model=${REALTIME_MODEL}`, readingEvent(sample)];
-  assert.deepEqual(requests, [request, request]);
+  const url = `/v1/realtime?model=${REALTIME_MODEL}`;
+  const update = [url, { type: "session.update", session: session(options.voice) }];
+  const request = [url, readingEvent(options)];
+  assert.deepEqual(requests, [update, request, update, request]);
+
+  confirmedVoice = "marin";
+  requests.length = 0;
+  await assert.rejects(runExample(), /Session voice mismatch/);
+  assert.deepEqual(requests, [update]);
 });
 
 test("the copied cURL command posts literal form fields and saves the WAV", async (t) => {

@@ -3,7 +3,12 @@ import { Agent } from "node:https";
 import OpenAI from "openai";
 import type { OpenAIRealtimeError } from "openai/realtime/index";
 import { OpenAIRealtimeWS } from "openai/realtime/ws";
-import type { ResponseAudioDeltaEvent, ResponseDoneEvent } from "openai/resources/realtime/realtime";
+import type {
+  ResponseAudioDeltaEvent,
+  ResponseDoneEvent,
+  SessionUpdatedEvent,
+  SessionUpdateEvent,
+} from "openai/resources/realtime/realtime";
 import { readingEvent, REALTIME_MODEL, type SpeechOptions } from "./realtime.ts";
 
 // Keep a complete WAV below common serverless response limits.
@@ -109,9 +114,10 @@ export function wavHeader(size: number) {
 }
 
 interface RealtimeConnection {
-  send(event: ReturnType<typeof readingEvent>): void;
+  send(event: SessionUpdateEvent | ReturnType<typeof readingEvent>): void;
   close(): void;
   on(event: "error", listener: (error: OpenAIRealtimeError) => void): void;
+  on(event: "session.updated", listener: (event: SessionUpdatedEvent) => void): void;
   on(event: "response.output_audio.delta", listener: (event: ResponseAudioDeltaEvent) => void): void;
   on(event: "response.done", listener: (event: ResponseDoneEvent) => void): void;
   socket: {
@@ -133,13 +139,13 @@ export async function generateAudio(
   return new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
-    let settled = false;
+    let phase: "connecting" | "configuring" | "reading" | "settled" = "connecting";
     const timeout = setTimeout(() => finish(new GenerationError(504)), TIMEOUT_MS);
     const abort = () => finish(new DOMException("Aborted", "AbortError"));
 
     function finish(error?: Error) {
-      if (settled) return;
-      settled = true;
+      if (phase === "settled") return;
+      phase = "settled";
       clearTimeout(timeout);
       signal.removeEventListener("abort", abort);
       if (error) {
@@ -160,11 +166,26 @@ export async function generateAudio(
       finish(error);
     });
     rt.socket.once("open", () => {
-      if (!settled) rt.send(readingEvent(options));
+      if (phase !== "connecting") return;
+      // A response-only override can drift toward the session's default voice.
+      phase = "configuring";
+      rt.send({
+        type: "session.update",
+        session: { type: "realtime", audio: { output: { voice: options.voice } } },
+      });
+    });
+    rt.on("session.updated", ({ session }) => {
+      if (phase !== "configuring") return;
+      if (session?.type !== "realtime" || session.audio?.output?.voice !== options.voice) {
+        return finish(new GenerationError());
+      }
+      phase = "reading";
+      rt.send(readingEvent(options));
     });
     rt.on("response.output_audio.delta", ({ delta }) => {
-      if (settled) return;
-      if (typeof delta !== "string" || !delta) return finish(new GenerationError());
+      if (phase !== "reading" || typeof delta !== "string" || !delta) {
+        return finish(new GenerationError());
+      }
       const chunk = Buffer.from(delta, "base64");
       size += chunk.length;
       if (size > MAX_PCM_BYTES || chunk.toString("base64") !== delta) {

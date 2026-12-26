@@ -11,7 +11,7 @@ This version uses [the Realtime API](https://developers.openai.com/api/docs/guid
 ## How it works
 
 - The browser posts a script, voice and optional direction to the local Next.js server. Both text fields accept up to 1,000 UTF-16 code units. The server connects through the official OpenAI Node SDK’s `OpenAIRealtimeWS` client. The SDK uses `ws` for the WebSocket transport. No microphone or database is required.
-- The server requests one reading, waits for a completed response, and returns a mono 24 kHz WAV. Playback starts after generation. The server stops after 60 seconds or 4 MB of PCM audio. Try a shorter script if a recording fails.
+- The server sets the session voice and waits for Realtime to confirm it before requesting one reading with the same voice. It returns a mono 24 kHz WAV once generation finishes. The 60-second deadline includes voice setup. Recordings are limited to 4 MB of PCM audio. Try a shorter script if a recording fails.
 - Play and Download reuse one recording in the current tab. Editing the script, voice or direction discards it. Cancelling Play or Download leaves the other action running. Cancelling both stops the request. A cancelled request can still incur charges.
 - Realtime is conversational and may change words or respond to instructions in the script. Review every recording and disclose that the voice is AI-generated when sharing it.
 - Shared links using Fable, Nova or Onyx open with Coral and a notice. Stored links are unchanged.
@@ -49,6 +49,14 @@ Play and Download require a server-side [OpenAI API key](https://platform.openai
    ```bash
    npm run dev -- --hostname 127.0.0.1
    ```
+
+   The sample accepts generation and share requests on `localhost`, `127.0.0.1`
+   and `[::1]` at the server port. For another hostname or a TLS proxy, set
+   `FM_PUBLIC_ORIGIN` to the exact browser origin (for example,
+   `https://demo.example.com:8443`) without a path or trailing slash. This
+   replaces the loopback defaults. Preserve the public `Host` at the proxy.
+   Require authentication and spending controls before exposing a server
+   with credentials. Origin checks alone do not authenticate clients.
 
 5. **(Optional) Enable short share links**
 

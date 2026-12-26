@@ -46,6 +46,23 @@ test("production server runs without API or database credentials", async ({
   );
 });
 
+test("the packaged sample accepts local clients on both write routes", async ({ request, baseURL }) => {
+  const options = { voice: "cedar", input: "Hello", prompt: "" };
+  const headers = { origin: String(baseURL) };
+  const other = { origin: "https://example.invalid" };
+  const generate = (headers?: Record<string, string>) =>
+    request.post("/api/generate", { headers, form: options });
+  const share = (headers: Record<string, string>) =>
+    request.post("/api/share", { headers, data: options });
+  // This fixture has neither credentials nor storage.
+  expect((await generate()).status()).toBe(503);
+  expect((await generate(headers)).status()).toBe(503);
+  expect((await share(headers)).status()).toBe(204);
+  expect((await generate(other)).status()).toBe(403);
+  expect((await share(other)).status()).toBe(403);
+  expect((await share({ ...headers, "content-type": "text/plain" })).status()).toBe(415);
+});
+
 test("Play and pending Download share a single POST and edits invalidate it", async ({
   page,
 }) => {

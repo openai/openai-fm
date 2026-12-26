@@ -3,6 +3,7 @@
 #pragma warning disable OPENAI002
 using OpenAI.Realtime;
 using System.ClientModel.Primitives;
+using System.Text.Json;
 
 const string request = """
 {
@@ -42,14 +43,29 @@ var client = new RealtimeClient(Environment.GetEnvironmentVariable("OPENAI_API_K
 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
 using var session = await client.StartConversationSessionAsync(
     "gpt-realtime-2.1-mini", cancellationToken: timeout.Token);
-await session.SendCommandAsync(BinaryData.FromString(request),
-    new RequestOptions { CancellationToken = timeout.Token });
+using var document = JsonDocument.Parse(request);
+var voice = document.RootElement.GetProperty("response").GetProperty("audio")
+    .GetProperty("output").GetProperty("voice").GetString();
+await session.ConfigureConversationSessionAsync(new RealtimeConversationSessionOptions
+{
+    AudioOptions = new() { OutputAudioOptions = new() { Voice = new RealtimeVoice(voice) } }
+}, timeout.Token);
 
+bool requested = false;
 using var audio = new MemoryStream();
 await foreach (var update in session.ReceiveUpdatesAsync(timeout.Token))
 {
     if (update is RealtimeServerUpdateError)
         throw new InvalidOperationException("Realtime API error");
+    if (update is RealtimeServerUpdateSessionUpdated updated && !requested)
+    {
+        if (updated.Session is not RealtimeConversationSession confirmed ||
+            confirmed.AudioOptions?.OutputAudioOptions?.Voice?.ToString() != voice)
+            throw new InvalidOperationException("Session voice mismatch");
+        await session.SendCommandAsync(BinaryData.FromString(request),
+            new RequestOptions { CancellationToken = timeout.Token });
+        requested = true;
+    }
     if (update is RealtimeServerUpdateResponseOutputAudioDelta chunk)
         audio.Write(chunk.Delta);
     if (update is RealtimeServerUpdateResponseDone done)

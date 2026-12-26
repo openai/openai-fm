@@ -4,8 +4,12 @@ import com.openai.client.okhttp.OkHttpClient;
 import com.openai.core.ClientOptions;
 import com.openai.helpers.RealtimeConnection;
 import com.openai.helpers.RealtimeWebSocketOptions;
+import com.openai.models.realtime.RealtimeAudioConfig;
+import com.openai.models.realtime.RealtimeAudioConfigOutput;
 import com.openai.models.realtime.RealtimeClientEvent;
 import com.openai.models.realtime.RealtimeResponse;
+import com.openai.models.realtime.RealtimeSessionCreateRequest;
+import com.openai.models.realtime.SessionUpdateEvent;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -54,12 +58,27 @@ public class Speech {
         var config = RealtimeWebSocketOptions.builder().model("gpt-realtime-2.1-mini").build();
         var audio = new ByteArrayOutputStream();
         try (var connection = RealtimeConnection.connect(options, config)) {
-            connection.send(options.jsonMapper().readValue(REQUEST, RealtimeClientEvent.class));
+            var request = options.jsonMapper().readValue(REQUEST, RealtimeClientEvent.class);
+            var voice = request.asResponseCreate().response().orElseThrow().audio().orElseThrow()
+                    .output().orElseThrow().voice().orElseThrow().asUnionMember1().asString();
+            var output = RealtimeAudioConfigOutput.builder().voice(voice).build();
+            var session = RealtimeSessionCreateRequest.builder()
+                    .audio(RealtimeAudioConfig.builder().output(output).build()).build();
+            connection.send(RealtimeClientEvent.ofSessionUpdate(
+                    SessionUpdateEvent.builder().session(session).build()));
+            boolean requested = false;
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
             while (true) {
                 var event = connection.receiveAsync().get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
                 if (event.isError()) throw new IllegalStateException("Realtime API error");
-                if (event.isResponseOutputAudioDelta()) {
+                if (event.isSessionUpdated() && !requested) {
+                    var updated = event.asSessionUpdated().session().asRealtimeSessionCreateRequest();
+                    var confirmed = updated.audio().orElseThrow().output().orElseThrow()
+                            .voice().orElseThrow().asUnionMember1().asString();
+                    if (!voice.equals(confirmed)) throw new IllegalStateException("Session voice mismatch");
+                    connection.send(request);
+                    requested = true;
+                } else if (event.isResponseOutputAudioDelta()) {
                     audio.write(Base64.getDecoder().decode(event.asResponseOutputAudioDelta().delta()));
                 } else if (event.isResponseDone()) {
                     var status = event.asResponseDone().response().status();
